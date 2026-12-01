@@ -1771,9 +1771,13 @@ class KubeService {
    * behind the detail pane's YAML editor: it takes the whole document from the
    * user, so a failed apply returns kubectl's own message untouched (schema
    * errors, RBAC denials, immutable field conflicts) for the UI to show.
+   * `sessionReadWrite` is the session-page temporary override (set readwrite in
+   * the resource view's mode select): while true, the persisted read-only mode
+   * is not enforced, because the same UI that carries the override is the one
+   * issuing the write. Agent tools never send it and stay refused.
    */
-  async applyYaml(cluster, manifest, { namespace } = {}) {
-    if (this.readOnlyOf(cluster)) return this.readOnlyRefusal(cluster, 'YAML 应用')
+  async applyYaml(cluster, manifest, { namespace, sessionReadWrite } = {}) {
+    if (this.readOnlyOf(cluster) && sessionReadWrite !== true) return this.readOnlyRefusal(cluster, 'YAML 应用')
     const text = String(manifest || '')
     if (!/\bapiVersion\s*:/.test(text) || !/\bkind\s*:/.test(text)) {
       return { ok: false, kind: 'invalid', error: '内容不像 Kubernetes 资源（缺少 apiVersion 或 kind）' }
@@ -1894,7 +1898,7 @@ class KubeService {
    * agent tools and any future caller get the same refusals and wording.
    */
   async workloadAction(cluster, input = {}) {
-    if (this.readOnlyOf(cluster)) return this.readOnlyRefusal(cluster, '工作负载操作')
+    if (this.readOnlyOf(cluster) && input.sessionReadWrite !== true) return this.readOnlyRefusal(cluster, '工作负载操作')
     const kind = String(input.kind || '')
     const base = kind.split('.')[0].toLowerCase()
     const workload = { deployments: 'deployment', statefulsets: 'statefulset', daemonsets: 'daemonset' }[base]
@@ -1946,8 +1950,8 @@ class KubeService {
    * binding subjects, not real objects, so they have nothing to delete. The
    * kubectl error (if any) is surfaced verbatim.
    */
-  async deleteResource(cluster, kind, name, namespace) {
-    if (this.readOnlyOf(cluster)) return this.readOnlyRefusal(cluster, '资源删除')
+  async deleteResource(cluster, kind, name, namespace, { sessionReadWrite } = {}) {
+    if (this.readOnlyOf(cluster) && sessionReadWrite !== true) return this.readOnlyRefusal(cluster, '资源删除')
     const base = String(kind || '').split('.')[0].toLowerCase()
     if (base === 'rbacusers' || base === 'rbacgroups') {
       return { ok: false, kind: 'invalid', error: '用户/组是从绑定聚合出来的，没有可删除的实体对象' }
@@ -1971,8 +1975,8 @@ class KubeService {
    * with local storage, unmanaged pods, …) is surfaced verbatim. This is a
    * destructive, real-cluster operation — callers must confirm first.
    */
-  async nodeAction(cluster, node, action) {
-    if (this.readOnlyOf(cluster)) return this.readOnlyRefusal(cluster, '节点操作')
+  async nodeAction(cluster, node, action, { sessionReadWrite } = {}) {
+    if (this.readOnlyOf(cluster) && sessionReadWrite !== true) return this.readOnlyRefusal(cluster, '节点操作')
     const name = String(node || '').trim()
     if (!name) return { ok: false, kind: 'invalid', error: '缺少节点名称' }
     if (!['cordon', 'uncordon', 'drain'].includes(action)) {
@@ -3141,7 +3145,7 @@ export function apply(ctx, config = {}) {
     route('/dsh-kube/list', async (input) => service.list(input.cluster, input.kind, input)),
     route('/dsh-kube/probe', async (input) => service.probe(input.cluster)),
     route('/dsh-kube/yaml', async (input) => service.objectYaml(input.cluster, input.kind, input.name, input.namespace, { raw: input.raw === true, forEdit: input.forEdit === true })),
-    route('/dsh-kube/apply', async (input) => service.applyYaml(input.cluster, input.yaml, { namespace: input.namespace })),
+    route('/dsh-kube/apply', async (input) => service.applyYaml(input.cluster, input.yaml, { namespace: input.namespace, sessionReadWrite: input.sessionReadWrite === true })),
     route('/dsh-kube/describe', async (input) => service.describe(input.cluster, input.kind, input.name, input.namespace)),
     route('/dsh-kube/rules', async (input) => service.rulesOf(input.cluster, input.kind, input.name, input.namespace)),
     route('/dsh-kube/logs', async (input) => service.logs(input.cluster, input.pod, input)),
@@ -3181,8 +3185,8 @@ export function apply(ctx, config = {}) {
       },
     },
     route('/dsh-kube/workload-action', async (input) => service.workloadAction(input.cluster, input)),
-    route('/dsh-kube/delete-resource', async (input) => service.deleteResource(input.cluster, input.kind, input.name, input.namespace)),
-    route('/dsh-kube/node-action', async (input) => service.nodeAction(input.cluster, input.node, input.action)),
+    route('/dsh-kube/delete-resource', async (input) => service.deleteResource(input.cluster, input.kind, input.name, input.namespace, { sessionReadWrite: input.sessionReadWrite === true })),
+    route('/dsh-kube/node-action', async (input) => service.nodeAction(input.cluster, input.node, input.action, { sessionReadWrite: input.sessionReadWrite === true })),
     route('/dsh-kube/rollout-history', async (input) => service.rolloutHistory(input.cluster, input.kind, input.name, input.namespace)),
     route('/dsh-kube/pods-of', async (input) => service.podsOf(input.cluster, input.kind, input.name, input.namespace)),
     route('/dsh-kube/containers', async (input) => service.containers(input.cluster, input.pod, input.namespace)),

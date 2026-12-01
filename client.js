@@ -874,6 +874,12 @@ window.__ModuleLoader__.load({
     // in another React root, so it syncs through the same event.
     const MODE_EVENT = 'dsh-kube:session-mode'
     const sessionModeOverrides = {} // cluster name -> true (readonly) | false (readwrite); absent = use persisted
+    // True only while this session has an explicit readwrite override for a
+    // cluster (the resource view's mode select set 读写). UI write routes then
+    // carry sessionReadWrite so the backend lets them through despite the
+    // persisted read-only mode; the agent's write tools never send the flag and
+    // stay judged by the persisted setting.
+    const sessionWriteAllowed = (cluster) => Object.prototype.hasOwnProperty.call(sessionModeOverrides, cluster) && sessionModeOverrides[cluster] === false
     function emitSessionMode(detail) {
       try { window.dispatchEvent(new CustomEvent(MODE_EVENT, { detail })) } catch {}
     }
@@ -1336,6 +1342,9 @@ window.__ModuleLoader__.load({
             name: row.name,
             namespace: row.namespace,
             action,
+            // Carry the session readwrite override (if any) so the backend does
+            // not refuse ops on a cluster whose persisted mode is read-only.
+            sessionReadWrite: sessionWriteAllowed(cluster),
           }
           if (action === 'scale') payload.replicas = Number(replicas)
           if (action === 'undo') payload.revision = revSelected
@@ -1347,7 +1356,7 @@ window.__ModuleLoader__.load({
           const route = action === 'delete' ? 'delete-resource'
             : isNodeOp ? 'node-action'
             : 'workload-action'
-          const response = await call(route, isNodeOp ? { cluster, node: row.name, action } : payload)
+          const response = await call(route, isNodeOp ? { cluster, node: row.name, action, sessionReadWrite: sessionWriteAllowed(cluster) } : payload)
           if (!response || !response.ok) {
             setError(response?.hint ? `${response.error}\n${response.hint}` : (response?.error || t('ops.failed')))
             return
@@ -1964,7 +1973,7 @@ window.__ModuleLoader__.load({
         setApplyError(null)
         setNotice(null)
         try {
-          const result = await call('apply', { cluster, yaml: draft, namespace })
+          const result = await call('apply', { cluster, yaml: draft, namespace, sessionReadWrite: sessionWriteAllowed(cluster) })
           if (!result || !result.ok) {
             setApplyError(result?.hint ? `${result.error}\n${result.hint}` : (result?.error || t('edit.failed')))
             return
