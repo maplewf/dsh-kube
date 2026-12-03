@@ -55,6 +55,8 @@ The dropdown lists only built-in types; `CRDs` is the **first** entry. The `CRDs
 
 The container sub-table has a terminal icon. The backend probes `bash` (falling back to `sh`) and launches a real PTY through `kubectl exec -it -- bash -i`, so you get a genuine tty (prompt, echo, colors, line editing, Ctrl-C, `top`/`vim`). The client renders it with the vendored xterm.js and syncs `stty size` on resize. Closing the tab kills the kubectl process.
 
+Pasting into the terminal works with **Ctrl+V / Cmd+V** (macOS): xterm.js maps Ctrl+V to the terminal control character SYN and blocks the browser's native paste by default; this plugin installs a custom key handler that lets the browser write the clipboard into the terminal (focus the terminal first by clicking its area).
+
 ### YAML editing
 
 Any resource's YAML tab has an **Edit** button; saving warns it will be applied to the cluster, runs `kubectl apply -f -`, surfaces kubectl errors verbatim, and on success re-reads the object and refreshes the list. Read and edit share one surface (a highlight layer under a transparent-text textarea with a green caret), so layout/line-wraps/scroll stay identical; Esc cancels. The draft is a clean re-serialization via js-yaml (nested objects/arrays render correctly); **Secret `data` is shown in plaintext while editing and moved into `stringData` on save**, so the API server does the base64 encoding. Users/Groups are aggregated pseudo-resources and cannot be edited.

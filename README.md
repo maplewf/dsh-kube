@@ -55,6 +55,8 @@ dsh-kube/
 
 展开 Pod 行后，容器子表「登录」列有终端图标。后端在容器里探测 `bash`（没有则退到 `sh`），用 PTY 启动 `kubectl exec -it -- bash -i`，因此是**真实 tty**（提示符、回显、颜色、行编辑、Ctrl-C、`top`/`vim` 全可用）；前端用内置 xterm.js 渲染，面板尺寸变化会同步 `stty size`。关闭标签页会杀掉对应 kubectl 进程。
 
+终端内粘贴支持 **Ctrl+V / Cmd+V**（macOS）：xterm.js 默认把 Ctrl+V 当作终端控制字符 SYN 并阻止浏览器原生粘贴，本插件通过自定义按键处理器放行，让浏览器把剪贴板内容写入终端（终端需先获得焦点，点击终端区域即可）。
+
 ### YAML 编辑
 
 任意资源详情的 YAML 标签页都有「编辑」按钮；保存前弹窗提醒会应用到集群，确认后 `kubectl apply -f -`，失败原样显示 kubectl 报错，成功则重读该资源并刷新列表。**只读与编辑是同一个视图**（高亮层 + 文字透明的 textarea，光标绿色），编辑时排版、换行、滚动位置都不变，Esc 取消。编辑起点是后端用 js-yaml 从 `-o json` 重排的干净清单，嵌套对象/数组正确展开；**Secret 的 `data` 编辑时显示明文，保存时搬进 `stringData` 由 API server 负责 base64 编码**。Users/Groups 是聚合伪资源，不提供编辑。
