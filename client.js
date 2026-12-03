@@ -2501,6 +2501,17 @@ window.__ModuleLoader__.load({
               brightBlue: '#93c5fd', brightMagenta: '#d8b4fe', brightCyan: '#67e8f9', brightWhite: '#f9fafb',
             },
           })
+          // Let the browser handle paste shortcuts itself: xterm maps Ctrl+V
+          // to the terminal control char SYN (0x16) and calls preventDefault,
+          // which stops the browser's native paste event from ever firing.
+          // Returning false here makes xterm skip its own keydown handling,
+          // so Ctrl+V (Cmd+V on macOS) reaches the focused textarea, where
+          // xterm's built-in paste handler reads the clipboard into the shell.
+          term.attachCustomKeyEventHandler((e) => {
+            const pasteCombo = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+              (e.key === 'v' || e.key === 'V' || e.keyCode === 86)
+            return !pasteCombo
+          })
           fit = new window.FitAddon.FitAddon()
           term.loadAddon(fit)
           term.open(hostRef.current)
