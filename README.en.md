@@ -26,7 +26,7 @@ The plugin is a standard DSH bundle with a **host** half and a **client** half �
 ```
 dsh-kube/
 ├── index.js            # Host (Node/Cordis): kubectl execution, HTTP routes, agent tools
-├── client.js           # Client (browser): resource panel, terminal, drawer detail UI
+├── client.js           # Client (browser): workbench (activity bar / cluster list / editor / details panel / chat), resource panel, terminal, detail UI
 ├── cordis.patch.yml    # Bundle patch: inserts the plugin row into the profile composition
 ├── locale/{zh,en}.json # UI strings (Chinese / English)
 ├── lib/js-yaml.cjs     # Vendored js-yaml (clean YAML re-serialization for editing)
@@ -36,12 +36,26 @@ dsh-kube/
 ```
 
 - **Host `index.js`**: every `kubectl` call happens here through the local kubectl binary. It registers HTTP routes (`/dsh-kube/*`, used by the panel) and agent tools (`kube_contexts`, `kube_get`, `kube_crds`, `kube_describe`, `kube_logs`, `kube_apply`, `kube_scale`, `kube_rollout`, `kube_delete`, `kube_login`). The in-container terminal is started by the backend via `node-pty` (ships with DSH) as a real PTY running `kubectl exec -it -- bash -i`.
-- **Client `client.js`**: the DSH web UI side — sidebar entry, cluster/resource panel, right drawer (YAML / Describe / Pod logs), in-container shell tab, and a rules-matrix tab. The terminal renders with a vendored xterm.js.
+- **Client `client.js`**: the DSH web UI side — a sidebar entry plus a VS Code-style **workbench** (see “Features → Workbench UI”): an activity bar, a cluster-list window, one content window per cluster (tabbed), a multi-open details panel, and an embedded DSH chat; plus the terminal (rendered with a vendored xterm.js) and the YAML / Describe / logs / rules-matrix detail views.
 - **`cordis.patch.yml`**: inserts the `{id: kube, name: 'dsh-kube'}` row into the profile's plugin composition so DSH instantiates it.
 
 ---
 
 ## Features
+
+### Workbench UI (v2.0)
+
+v2.0 rebuilds the front end as a **VS Code-style workbench** (layout and interactions modeled on dsh-vscode-workbench):
+
+- **Entry**: the Kubernetes icon in the left navigation is the only entry — the workbench opens as a full-screen overlay, and there is **no session tab anymore**.
+- **Layout** (five columns left to right): **Activity bar** (48 px) → **Cluster list** (explorer window) → **Editor** (one content window per cluster, tabbed) → **Details panel** (multi-open tabs) → **DSH chat** (toggleable, resizable).
+- **Activity bar**: cluster browsing, create cluster, resource cache, editor-column toggle, details-panel toggle, DSH-chat toggle, back to DSH home.
+- **Cluster list**: a search box on top filters clusters; each entry shows its name and namespace, with an “open” icon that opens that cluster in an editor window (one tab per cluster, closable); below are read/write mode, edit and delete.
+- **Details panel**: yaml/describe, logs, in-container shell and rules-matrix windows can be **open at the same time** — each tab is identified by an icon plus the resource name (clicking the same resource focuses its existing tab, a different resource opens a new one); the tab strip supports a **right-click menu** (close / close others / close all), and the panel width is resizable.
+- **DSH chat**: the DSH conversation is **embedded** in a container box on the right of the workbench, toggleable and resizable; clicking the sidebar icon in the conversation header also summons the **DSH native right sidebar** — it is lifted above the workbench and the columns shrink to make room.
+- **Fullscreen**: the editor column and the details column each have a zoom button at the far right of their header — one click makes that column take the whole width (the other columns hide), another click restores; opening a new window or clicking an activity-bar icon while fullscreen exits it automatically.
+- **Adaptive**: column widths are computed proportionally from the window size and each column's preferred width; when the editor column is hidden the remaining columns **fill the row** proportionally, so panels never overlap on narrow windows.
+- Visually the tab strip, activity bar, context menus, rounded panels and thin scrollbars match the DSH / VS Code workbench style.
 
 ### Resource browsing
 
@@ -85,11 +99,11 @@ Each context shows its auth method, probe status, and a login button. Login reus
 
 Each cluster can be set to **read-write** (the default) or **read-only** via a dropdown in cluster management (the choice persists in `dsh-kube-state.json`). In read-only mode the **Actions column disappears** from every resource list, the detail drawer's **Edit** button is hidden, and the agent's **write tools** (`kube_apply`, `kube_scale`, `kube_rollout`, `kube_delete`) refuse to run with a clear error; reads and login still work.
 
-In the resource-browsing session page the cluster selector is a **searchable combobox** (open it and type to filter clusters; ↑/↓ to move, Enter to pick, Esc to close), next to it a **read-write / read-only dropdown** — this is a **session-only temporary override**, distinct from the global setting: the change lives in memory only (it is not written to `dsh-kube-state.json`), takes effect immediately (Actions column hidden/restored, Edit button hidden/shown), and **drops on a page refresh or a dsh restart**, reverting to the persisted global setting; switching away and back within the same session keeps the override. Switching to read-write makes **this session's UI writes actually execute** (YAML edit save, the Actions menu's scale/rollout/restart/delete, and node cordon/uncordon/drain) — the frontend carries the override flag with each request and the backend lets UI-originated writes through. The global safety boundary is preserved: the agent's write tools (`kube_apply`, `kube_scale`, `kube_rollout`, `kube_delete`) always judge by the persisted setting, so a session-page readwrite override cannot bypass them (to let the agent write too, switch the cluster to read-write in cluster management so it persists).
+In the editor content window the cluster selector is a **searchable combobox** (open it and type to filter clusters; ↑/↓ to move, Enter to pick, Esc to close), next to it a **read-write / read-only dropdown** — this is a **session-only temporary override**, distinct from the global setting: the change lives in memory only (it is not written to `dsh-kube-state.json`), takes effect immediately (Actions column hidden/restored, Edit button hidden/shown), and **drops on a page refresh or a dsh restart**, reverting to the persisted global setting; switching away and back within the same session keeps the override. Switching to read-write makes **this session's UI writes actually execute** (YAML edit save, the Actions menu's scale/rollout/restart/delete, and node cordon/uncordon/drain) — the frontend carries the override flag with each request and the backend lets UI-originated writes through. The global safety boundary is preserved: the agent's write tools (`kube_apply`, `kube_scale`, `kube_rollout`, `kube_delete`) always judge by the persisted setting, so a session read-write override cannot bypass them (to let the agent write too, switch the cluster to read-write in the cluster-management view so it persists).
 
 ### Resource cache
 
-The global view now has two tabs: **Cluster config** (manage clusters and read/write mode) and **Resource cache**. The Resource cache tab lists the list-cache duration (in **seconds**) for **every supported resource type**; **0 = caching off** for that type, and by default only **CRD = 3600s**, all others off. Saving persists to `dsh-kube-state.json` and takes effect on the next refresh. The cache is keyed by `cluster × type × namespace × all-namespaces × selector`; **manual refreshes** (the ↻ button, auto-refresh ticks, or switching type/cluster/namespace) bypass the cache and hit the cluster, while plain returns (e.g. coming back to CRDs) use the cache; any **write operation** (apply / delete / workload action / node action) clears that cluster's cache on success. The CRD metadata-index cache itself is separate and also 3600s.
+In the workbench the **cluster list** manages clusters and read/write mode, and the **Resource cache** activity switches to the cache-config view: it lists the list-cache duration (in **seconds**) for **every supported resource type**; **0 = caching off** for that type, and by default only **CRD = 3600s**, all others off. Saving persists to `dsh-kube-state.json` and takes effect on the next refresh. The cache is keyed by `cluster × type × namespace × all-namespaces × selector`; **manual refreshes** (the ↻ button, auto-refresh ticks, or switching type/cluster/namespace) bypass the cache and hit the cluster, while plain returns (e.g. coming back to CRDs) use the cache; any **write operation** (apply / delete / workload action / node action) clears that cluster's cache on success. The CRD metadata-index cache itself is separate and also 3600s.
 
 ---
 
@@ -113,7 +127,7 @@ Install from a plugin-market index (git source): under Plugins → experimental 
 ## Usage
 
 1. Enter the **Kubernetes** workbench from the sidebar.
-2. Under **cluster management**, **paste a kubeconfig** to add a cluster (same-name overwrites), or remove one. You provide the kubeconfig; the plugin does not read the system `~/.kube/config`.
+2. In the left **cluster list** click “open” to enter that cluster's content window (one tab per cluster); use **Create cluster** in the activity bar to **paste a kubeconfig** (same-name overwrites), or edit/remove entries in the cluster list. You provide the kubeconfig; the plugin does not read the system `~/.kube/config`.
 3. Select a cluster and complete OIDC auth via **Login** (you approve in your browser).
 4. Pick namespace/resource type, filter, click rows for detail / YAML edit / logs / terminal; use **Actions** for restart/rollback/scale/delete.
 5. Agent write tools return a “needs confirmation” note until called with an explicit `confirm: true`.
