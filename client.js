@@ -14,7 +14,7 @@ window.__ModuleLoader__.load({
   id: 'dsh-kube',
   factory: (require) => {
     const React = require('react')
-    const { useState, useEffect, useCallback, useRef, useMemo } = React
+    const { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect, useSyncExternalStore } = React
     const h = React.createElement
 
     const NS = 'kube'
@@ -346,6 +346,37 @@ window.__ModuleLoader__.load({
       'msg.noKubectl': '未找到 kubectl，请检查 PATH。',
       'msg.noBrowser': '未检测到 Windows 浏览器桥接，请手动复制授权地址。',
       'msg.clustersFailed': '读取集群失败：',
+      'workbench.actions.clusters': '集群浏览',
+      'workbench.actions.add': '创建集群',
+      'workbench.actions.cache': '资源缓存',
+      'workbench.actions.chat': '唤出 DSH 会话栏',
+      'workbench.actions.home': '返回 DSH 主页面',
+      'workbench.clusters': '集群',
+      'workbench.noClusters': '还没有集群。',
+      'workbench.emptyTabs': '还没有打开的集群窗口',
+      'workbench.emptyHint': '在左侧集群列表中点击集群的打开图标，即可打开它的内容窗口。',
+      'workbench.open': '打开集群内容',
+      'workbench.chat.title': 'DSH 会话',
+      'workbench.chat.close': '关闭会话栏',
+      'workbench.resizePanel': '拖动调整详情面板宽度',
+      'workbench.closePane': '关闭面板',
+      'workbench.toggleEditor': '显示/隐藏集群内容窗口',
+      'workbench.actions.pane': '显示/隐藏详情面板',
+      'workbench.searchClusters': '搜索集群…',
+      'workbench.noMatch': '没有匹配的集群',
+      'workbench.resizeSide': '调整集群列表宽度',
+      'workbench.status': '集群 {n} · 当前 {c}',
+      'workbench.title': 'Kubernetes 工作台',
+      'workbench.hideView': '隐藏"{label}"',
+      'workbench.restoreViews': '恢复所有视图',
+      'workbench.resizeChat': '拖动调整 DSH 会话栏宽度',
+      'workbench.toFullscreen': '全屏',
+      'workbench.exitFullscreen': '退出全屏',
+      'workbench.tabClose': '关闭',
+      'workbench.tabCloseOthers': '关闭其他',
+      'workbench.tabCloseAll': '全部关闭',
+      'workbench.noPanes': '还没有打开的详情窗口',
+      'workbench.noPanesHint': '点击集群内容中的资源行或日志、登录等操作，即可在这里打开对应的详情窗口。',
     }
 
     const en = {
@@ -607,6 +638,37 @@ window.__ModuleLoader__.load({
       'msg.noKubectl': 'kubectl was not found on PATH.',
       'msg.noBrowser': 'Windows browser bridge not detected; copy the URL manually.',
       'msg.clustersFailed': 'Could not read clusters: ',
+      'workbench.actions.clusters': 'Browse clusters',
+      'workbench.actions.add': 'Add cluster',
+      'workbench.actions.cache': 'Resource cache',
+      'workbench.actions.chat': 'Show DSH conversation',
+      'workbench.actions.home': 'Back to DSH home',
+      'workbench.clusters': 'Clusters',
+      'workbench.noClusters': 'No clusters yet.',
+      'workbench.emptyTabs': 'No cluster window open',
+      'workbench.emptyHint': 'Click the open icon of a cluster in the explorer on the left to open its window.',
+      'workbench.open': 'Open cluster',
+      'workbench.chat.title': 'DSH Conversation',
+      'workbench.chat.close': 'Close conversation',
+      'workbench.resizePanel': 'Resize details panel',
+      'workbench.closePane': 'Close panel',
+      'workbench.toggleEditor': 'Show/hide cluster content',
+      'workbench.actions.pane': 'Show/hide details panel',
+      'workbench.searchClusters': 'Search clusters…',
+      'workbench.noMatch': 'No matching clusters',
+      'workbench.resizeSide': 'Resize cluster list',
+      'workbench.status': '{n} clusters · current {c}',
+      'workbench.title': 'Kubernetes Workbench',
+      'workbench.hideView': 'Hide "{label}"',
+      'workbench.restoreViews': 'Restore all views',
+      'workbench.resizeChat': 'Drag to resize the DSH conversation',
+      'workbench.toFullscreen': 'Fullscreen',
+      'workbench.exitFullscreen': 'Exit fullscreen',
+      'workbench.tabClose': 'Close',
+      'workbench.tabCloseOthers': 'Close Others',
+      'workbench.tabCloseAll': 'Close All',
+      'workbench.noPanes': 'No details window open',
+      'workbench.noPanesHint': 'Click a resource row or a logs / shell action in the cluster window to open its details window here.',
     }
 
     const CSS = `
@@ -831,6 +893,135 @@ window.__ModuleLoader__.load({
 .dk-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 .dk-code{background:var(--dsw-alias-bg-layer-2);border-radius:6px;padding:2px 6px;font-family:var(--ds-font-family-code);font-size:12px}
 .dk-link{color:var(--dsw-alias-brand-primary);word-break:break-all;font-size:12px;cursor:pointer;text-decoration:underline;background:none;border:none;padding:0;text-align:left}
+
+/* ---- dsh-kube workbench overlay ---- */
+.dkw-overlay{position:absolute;inset:0;z-index:100;display:grid;grid-template-columns:48px var(--dvw-side-width,210px) var(--dvw-main-width,1fr) var(--dvw-pane-width,0px) var(--dvw-chat-width,0px);grid-template-rows:minmax(0,1fr) auto 30px;box-sizing:border-box;padding-top:6px;background:var(--dvw-gutter);color:var(--dvw-text);pointer-events:auto;font:13px/1.4 var(--dsw-font-family,ui-sans-serif,system-ui,sans-serif);overflow:hidden;color-scheme:light;--dvw-base:var(--dsw-alias-bg-base,#181818);--dvw-surface-1:var(--dsw-alias-bg-layer-1,#1e1e1e);--dvw-surface-2:var(--dsw-alias-bg-layer-2,#252526);--dvw-surface-3:var(--dsw-alias-bg-layer-3,#2d2d30);--dvw-side:var(--dsw-alias-bg-layer-1,#1e1e1e);--dvw-tab-active:var(--dsw-alias-bg-layer-2,#252526);--dvw-gutter:var(--dsw-alias-bg-base,#181818);--dvw-text:var(--dsw-alias-label-primary,#ccc);--dvw-text-2:var(--dsw-alias-label-secondary,#aaa);--dvw-text-3:var(--dsw-alias-label-tertiary,#858585);--dvw-border:var(--dsw-alias-border-l2,#333);--dvw-border-soft:var(--dsw-alias-border-l3,#292929);--dvw-hover:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));--dvw-active:var(--dsw-alias-interactive-bg-active,rgba(255,255,255,.14));--dvw-accent:var(--dsw-alias-state-business-primary,#3b82f6);--dvw-error:var(--dsw-alias-state-danger,#e06c75);--dvw-success:var(--dsw-alias-state-success,#98c379);--dvw-warn:var(--dsw-alias-state-warning,#e5c07b)}
+body[data-ds-dark-theme] .dkw-overlay{color-scheme:dark}
+.dkw-overlay *{box-sizing:border-box}
+.dkw-overlay button:focus-visible,.dkw-overlay input:focus-visible,.dkw-overlay select:focus-visible{outline:1px solid var(--dvw-accent);outline-offset:-1px}
+.dkw-overlay,.dkw-overlay *{scrollbar-width:thin;scrollbar-color:var(--dsw-alias-scrollbar-bg-l1,var(--dvw-text-3)) transparent}
+.dkw-overlay ::-webkit-scrollbar{width:5px;height:5px}
+.dkw-overlay ::-webkit-scrollbar-track{background:transparent}
+.dkw-overlay ::-webkit-scrollbar-thumb{background:var(--dsw-alias-scrollbar-bg-l1,var(--dvw-text-3));border-radius:999px}
+.dkw-overlay ::-webkit-scrollbar-thumb:hover{background:var(--dsw-alias-scrollbar-hover-l1,var(--dvw-text-2))}
+/* activity bar */
+.dkw-activity{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;align-items:center;background:var(--dvw-base);border:1px solid var(--dvw-border);border-radius:8px 0 0 8px;overflow:hidden}
+.dkw-activity-main{width:100%;min-height:0;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;align-items:center}
+.dkw-activity-bottom{width:100%;margin-top:auto;flex-shrink:0;display:flex;flex-direction:column;align-items:center}
+.dkw-act{width:48px;height:48px;border:0;background:transparent;color:var(--dvw-text-3);font-size:22px;cursor:pointer;display:grid;place-items:center;position:relative}
+.dkw-act::before{content:"";position:absolute;left:50%;top:50%;width:32px;height:32px;border-radius:6px;background:transparent;transform:translate(-50%,-50%)}
+.dkw-act svg{position:relative;z-index:1;display:block}
+.dkw-act:hover{color:var(--dvw-text)}
+.dkw-act:hover::before{background:var(--dvw-hover)}
+.dkw-act[data-active=true]{color:var(--dvw-text)}
+.dkw-act[data-active=true]::before{background:var(--dvw-active)}
+.dkw-act[data-dragging=true]{opacity:.35}
+.dkw-act:disabled{opacity:.4;cursor:not-allowed}
+.dkw-activity-ghost{position:fixed;z-index:120;width:48px;height:48px;display:grid;place-items:center;pointer-events:none;border-radius:8px;background:var(--dvw-tab-active);color:var(--dvw-text);font-size:22px;box-shadow:0 8px 22px rgba(0,0,0,.3);transform:translate(-50%,-50%) scale(1.08);opacity:.95}
+.dkw-activity-menu{min-width:220px}
+.dkw-menu-separator{height:1px;margin:4px 0;background:var(--dvw-border-soft)}
+.dkw-menu-check{display:inline-block;width:14px;flex:none;color:var(--dvw-text)}
+/* side panel */
+.dkw-side{grid-column:2;grid-row:1/3;min-width:0;position:relative;display:flex;flex-direction:column;background:var(--dvw-side);border:1px solid var(--dvw-border);border-radius:8px;margin:3px;overflow:hidden}
+.dkw-side-head{flex:none;height:37px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:13px;font-weight:600}
+.dkw-side-title{white-space:nowrap}
+.dkw-side-search{flex:1;min-width:0;display:block;height:24px;padding:0 8px;margin:0;border:1px solid var(--dvw-border);border-radius:4px;background:var(--dvw-surface-2);color:var(--dvw-text);font-size:12px;outline:none}
+.dkw-side-search::placeholder{color:var(--dvw-text-3)}
+.dkw-side-search:focus{border-color:var(--dvw-accent)}
+.dkw-side-content{flex:1;min-height:0;overflow:auto}
+.dkw-cluster-list{flex:1;min-height:0;overflow:auto;padding:8px}
+.dkw-cluster{margin-bottom:6px;border:1px solid var(--dvw-border);border-radius:6px;background:var(--dvw-surface-2);overflow:hidden}
+.dkw-cluster[data-active=true]{border-color:var(--dvw-accent)}
+.dkw-cluster-main{display:flex;align-items:center;gap:8px;padding:7px 10px;user-select:none}
+.dkw-cluster-main:hover{background:var(--dvw-hover)}
+.dkw-cluster-icon{flex:none;display:block;color:var(--dvw-text-3)}
+.dkw-cluster[data-active=true] .dkw-cluster-icon{color:var(--dvw-accent)}
+.dkw-cluster-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dvw-text)}
+.dkw-cluster-open{flex:none;width:20px;height:20px;display:grid;place-items:center;padding:0;border:0;border-radius:3px;background:transparent;color:var(--dvw-text-2);cursor:pointer}
+.dkw-cluster-open:hover{background:var(--dvw-hover);color:var(--dvw-text)}
+.dkw-cluster-actions{display:flex;align-items:center;gap:4px;padding:5px 8px;border-top:1px solid var(--dvw-border-soft)}
+.dkw-cluster-actions .dkw-select{height:22px;width:76px;font-size:11px;padding:0 4px}
+.dkw-cluster-action{height:22px;padding:0 8px;border:0;border-radius:3px;background:transparent;color:var(--dvw-text-2);font:inherit;font-size:11px;cursor:pointer}
+.dkw-cluster-action:hover{background:var(--dvw-hover);color:var(--dvw-text)}
+.dkw-cluster-action.danger:hover{color:var(--dvw-error)}
+.dkw-side-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;color:var(--dvw-text-2);text-align:center;font-size:12px}
+.dkw-side .dk-body{margin:0;padding:10px}
+.dkw-side .dk-row{padding:8px 10px;flex-wrap:wrap}
+/* resizers */
+.dkw-side-resizer{position:absolute;right:-5px;top:0;bottom:0;width:10px;cursor:ew-resize;touch-action:none;background:transparent;z-index:22}
+.dkw-pane-resizer{position:absolute;left:-5px;top:0;bottom:0;width:10px;cursor:ew-resize;touch-action:none;background:transparent;z-index:22}
+.dkw-chat-resizer{position:absolute;left:-5px;top:0;bottom:0;width:10px;cursor:ew-resize;touch-action:none;background:transparent;z-index:22}
+.dkw-side-resizer::after,.dkw-pane-resizer::after,.dkw-chat-resizer::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:4px;background:transparent;border-radius:2px}
+.dkw-chat-resizer::after{left:4.5px;width:1px;background:color-mix(in srgb,var(--dvw-text) 18%,transparent)}
+.dkw-side-resizer:hover::after,.dkw-side-resizer:focus-visible::after,.dkw-side-resizer[data-dragging=true]::after,.dkw-pane-resizer:hover::after,.dkw-pane-resizer:focus-visible::after,.dkw-pane-resizer[data-dragging=true]::after,.dkw-chat-resizer:hover::after,.dkw-chat-resizer:focus-visible::after,.dkw-chat-resizer[data-dragging=true]::after{background:var(--dvw-accent)}
+/* main editor */
+.dkw-main{grid-column:3;grid-row:1;position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--dvw-surface-1);border:1px solid var(--dvw-border);border-radius:8px;margin:3px;overflow:hidden}
+.dkw-tabs{flex:none;height:35px;display:flex;align-items:stretch;background:linear-gradient(to top,var(--dvw-border) 0 1px,var(--dvw-base) 1px 100%);overflow:hidden}
+.dkw-tab-list{display:flex;min-width:0;flex:1;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
+.dkw-tab-list::-webkit-scrollbar{display:none}
+.dkw-tab{position:relative;height:35px;margin:0;min-width:110px;max-width:260px;border:0;border-right:1px solid var(--dvw-border-soft);border-radius:10px 10px 0 0;background:transparent;color:var(--dvw-text-2);padding:0 8px 0 12px;display:flex;align-items:center;gap:6px;cursor:pointer;flex:none;white-space:nowrap;font:inherit}
+.dkw-tab:hover{background:var(--dvw-hover);color:var(--dvw-text)}
+.dkw-tab[data-active=true]{background:var(--dvw-surface-1);color:var(--dvw-text);border-top:1px solid var(--dvw-border);border-right:1px solid var(--dvw-border)}
+.dkw-tab-icon{flex:none;width:16px;height:16px;display:block;object-fit:contain;color:var(--dvw-text-3)}
+.dkw-tab[data-active=true] .dkw-tab-icon{color:var(--dvw-accent)}
+.dkw-tab-close{flex:none;width:16px;height:16px;display:grid;place-items:center;border-radius:3px;opacity:0;color:inherit;font-size:13px;line-height:1;cursor:pointer}
+.dkw-tab:hover .dkw-tab-close,.dkw-tab[data-active=true] .dkw-tab-close{opacity:1}
+.dkw-tab-close:hover{background:var(--dvw-hover);color:var(--dvw-text)}
+.dkw-tab-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.dkw-tab-max{flex:none;width:36px;height:100%;border:0;background:transparent;color:var(--dvw-text-2);display:grid;place-items:center;cursor:pointer}
+.dkw-tab-max:hover{background:var(--dvw-hover);color:var(--dvw-text)}
+.dkw-tab-max[data-active=true]{color:var(--dvw-text);background:var(--dvw-active)}
+.dkw-editor{position:relative;flex:1;min-height:0}
+.dkw-editor-body{position:absolute;inset:0;min-height:0}
+.dkw-empty{flex:1;min-height:0;display:grid;place-items:center;color:var(--dvw-text-3);text-align:center}
+.dkw-empty strong{display:block;margin-bottom:8px;font-size:22px;font-weight:600;color:var(--dvw-text-2)}
+/* details pane */
+.dkw-pane{grid-column:4;grid-row:1/3;min-width:0;position:relative;display:flex;flex-direction:column;background:var(--dvw-surface-1);border:1px solid var(--dvw-border);border-radius:8px;margin:3px;overflow:hidden}
+.dkw-pane-tabs{flex:none;height:35px;display:flex;align-items:stretch;gap:0;padding:0;background:linear-gradient(to top,var(--dvw-border) 0 1px,var(--dvw-base) 1px 100%);overflow-x:auto;scrollbar-width:none}
+.dkw-pane-tab-list{display:flex;min-width:0;flex:1;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
+.dkw-pane-tab-list::-webkit-scrollbar{display:none}
+.dkw-pane-tab{position:relative;flex:none;height:35px;margin:0;min-width:110px;max-width:260px;border:0;border-right:1px solid var(--dvw-border-soft);border-radius:10px 10px 0 0;background:transparent;color:var(--dvw-text-2);padding:0 8px 0 12px;display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;font:inherit;user-select:none}
+.dkw-pane-tab:hover{background:var(--dvw-hover);color:var(--dvw-text)}
+.dkw-pane-tab[data-active=true]{background:var(--dvw-surface-1);color:var(--dvw-text);border-top:1px solid var(--dvw-border);border-right:1px solid var(--dvw-border)}
+.dkw-pane-tab-icon{flex:none;width:16px;height:16px;display:block;object-fit:contain;color:var(--dvw-text-3)}
+.dkw-pane-tab[data-active=true] .dkw-pane-tab-icon{color:var(--dvw-accent)}
+.dkw-pane-tab-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dkw-pane-tab-close{flex:none;width:16px;height:16px;display:grid;place-items:center;padding:0;border:0;border-radius:3px;opacity:0;background:transparent;color:inherit;font-size:13px;line-height:1;cursor:pointer}
+.dkw-pane-tab:hover .dkw-pane-tab-close,.dkw-pane-tab[data-active=true] .dkw-pane-tab-close{opacity:1}
+.dkw-pane-tab-close:hover{background:var(--dvw-hover);color:var(--dvw-text)}
+.dkw-pane-tab-max{flex:none;width:36px;height:100%;border:0;background:transparent;color:var(--dvw-text-2);display:grid;place-items:center;cursor:pointer}
+.dkw-pane-tab-max:hover{background:var(--dvw-hover);color:var(--dvw-text)}
+.dkw-pane-tab-max[data-active=true]{color:var(--dvw-text);background:var(--dvw-active)}
+.dkw-pane-body{flex:1;min-height:0;overflow:hidden;position:relative}
+.dkw-pane-item{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
+/* chat */
+.dkw-chat{grid-column:5;grid-row:1/3;min-width:0;position:relative;display:flex;flex-direction:column;background:var(--dvw-surface-1);border:1px solid var(--dvw-border);border-radius:8px;margin:3px;overflow:hidden}
+.dkw-chat-body{flex:1;min-height:0;position:relative}
+/* status */
+.dkw-status{grid-column:1/-1;grid-row:3;display:flex;align-items:center;padding:0 8px;gap:18px;font-size:12px;background:var(--dvw-base);color:var(--dvw-text)}
+.dkw-status-path{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* layout variants */
+.dkw-overlay[data-dkw-editor-empty=true]>.dkw-main{display:none}
+.dkw-overlay:not([data-dkw-primary-side=true]) .dkw-side{visibility:hidden;border-right:0}
+.dkw-overlay:not([data-dkw-primary-side=true]) .dkw-activity{border-radius:8px}
+.dkw-overlay:not([data-dkw-primary-side=true]) .dkw-side-resizer{display:none}
+/* context menu / inputs */
+.dkw-context-menu{position:fixed;z-index:40;min-width:148px;padding:4px;border:1px solid var(--dvw-border);border-radius:5px;background:var(--dvw-surface-3);box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.dkw-context-menu button{width:100%;height:28px;border:0;border-radius:3px;background:transparent;color:var(--dvw-text);display:flex;align-items:center;gap:8px;padding:0 8px;text-align:left;font:inherit;cursor:pointer}
+.dkw-context-menu button:hover{background:var(--dvw-hover)}
+.dkw-context-menu button:disabled{opacity:.5;cursor:default}
+.dkw-context-menu button:disabled:hover{background:transparent}
+.dkw-tab-menu{min-width:220px}
+.dkw-select{width:100%;border:1px solid var(--dvw-border);border-radius:2px;background:var(--dvw-surface-2);color:var(--dvw-text);padding:3px 7px;outline:none;font:inherit}
+.dkw-select:focus{border-color:var(--dvw-accent)}
+.dkw-icon{border:0;background:transparent;color:var(--dvw-text-2);border-radius:4px;min-width:24px;height:24px;display:inline-grid;place-items:center;cursor:pointer}
+.dkw-icon:hover{background:var(--dvw-hover);color:var(--dvw-text)}
+.dkw-icon:disabled{opacity:.45;cursor:default}
+/* native DSH right sidebar dock: lift it above the workbench overlay and
+   shrink the overlay so the dock stays visible on the right edge */
+.dkw-overlay{right:var(--dkw-native-sidebar-width,0px)}
+[data-rightbar-col][data-dkw-native-sidebar]{z-index:21}
+[data-rightbar-col][data-dkw-native-sidebar] ~ [data-side=rightbar]{z-index:22}
 `
 
     function useStyles() {
@@ -3129,11 +3320,11 @@ window.__ModuleLoader__.load({
       return String(v)
     }
 
-    function ResourceView({ t, openDetail, openLogs, openShell, openRules }) {
+    function ResourceView({ t, openDetail, openLogs, openShell, openRules, cluster, onSwitchCluster }) {
       useStyles()
       const [boot, setBoot] = useState(null)
       const [clusters, setClusters] = useState([])
-      const [selected, setSelected] = useState(lastViewState?.selected || '')
+      const [selected, setSelected] = useState(cluster || lastViewState?.selected || '')
       const [namespaces, setNamespaces] = useState(lastViewState?.namespaces || [])
       const [nsSel, setNsSel] = useState(lastViewState?.nsSel || [])
       // The picker only ever offers built-in kinds: drilling into one CRD keeps
@@ -3435,6 +3626,17 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         lastViewState = { selected, kind, nsSel, rows, count, namespaces, clusterInfo, crdTarget, liveState }
       }, [selected, kind, nsSel, rows, count, namespaces, clusterInfo, crdTarget, liveState])
+
+      // Workbench mode: one shared instance serves every editor tab. When the
+      // active tab's cluster changes (tab switch, or the picker asked to open
+      // another cluster), load that cluster's view. Skipped in the classic
+      // session-tab mode (no `cluster` prop).
+      const propCluster = cluster
+      useEffect(() => {
+        if (!propCluster || propCluster === selected) return
+        switchTo(propCluster)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [propCluster])
 
       // Auto-refresh: poll the active resource list while the toggle is on and the
       // cluster is reachable (skip when it needs a sign-in). A hidden page or a view
@@ -4219,9 +4421,11 @@ window.__ModuleLoader__.load({
       if (clusterInfo?.user) infoBadges.push(h('span', { className: 'dk-badge info', key: 'u' }, clusterInfo.user))
       const defaultNs = selectedCluster?.namespace || namespaces[0] || 'default'
 
+      const inWorkbenchTab = !!cluster
+
       const head = h('div', { className: 'dk-view-head' },
-        h(KubeIcon, { size: 16 }),
-        h('span', { className: 'dk-view-title' }, t('view.title')),
+        inWorkbenchTab ? null : h(KubeIcon, { size: 16 }),
+        inWorkbenchTab ? null : h('span', { className: 'dk-view-title' }, t('view.title')),
         currentClusterBadge,
         ...infoBadges,
         h('div', { className: 'dk-spacer' }),
@@ -4240,13 +4444,17 @@ window.__ModuleLoader__.load({
       )
 
       const kindsBar = h('div', { className: 'dk-bar' },
-        h('span', { className: 'dk-field' }, t('ctx.label')),
-        h(KindPicker, {
-          t,
-          value: selected,
-          options: clusters.map((entry) => ({ id: entry.name, label: entry.name })),
-          onChange: switchTo,
-        }),
+        inWorkbenchTab
+          ? null
+          : h('span', { className: 'dk-field' }, t('ctx.label')),
+        inWorkbenchTab
+          ? null
+          : h(KindPicker, {
+              t,
+              value: selected,
+              options: clusters.map((entry) => ({ id: entry.name, label: entry.name })),
+              onChange: (value) => (onSwitchCluster ? onSwitchCluster(value) : switchTo(value)),
+            }),
         h('select', {
           className: 'dk-select mode' + (readOnly ? ' ro' : ''),
           title: t('mode.sessionHint'),
@@ -4630,6 +4838,1647 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // Terminal glyph for the shell pane tab.
+    function WbShellIcon({ size }) {
+      const s = typeof size === 'number' ? size : 14
+      return h('svg', {
+        width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+        h('polyline', { points: '4 17 10 11 4 5' }),
+        h('line', { x1: '12', y1: '19', x2: '20', y2: '19' }),
+      )
+    }
+
+    // Shield glyph for the rules pane tab.
+    function WbRulesIcon({ size }) {
+      const s = typeof size === 'number' ? size : 14
+      return h('svg', {
+        width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+        h('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' }),
+      )
+    }
+
+    // ==========================================================================
+    // Workbench (工作台式布局): a full-screen overlay with an activity bar, a
+    // cluster-explorer side panel, one editor tab per cluster and an optional
+    // DSH conversation docked on the right. Replaces the old per-session tab.
+    // ==========================================================================
+
+    // --- tiny service + pane bus ---------------------------------------------
+
+    // Closure-backed stores: useSyncExternalStore invokes the passed methods
+    // without a receiver, so the old `this.`-based implementation crashed with
+    // "Cannot read properties of undefined". Each snapshot must be a fresh
+    // object (or null) on change for Object.is-based re-render detection.
+    // Workbench visibility + active side view, persisted so the workbench
+    // reopens on the same view it was left in. The snapshot object is replaced
+    // on every change (Object.is-based re-render detection); useSyncExternalStore
+    // invokes subscribe/getSnapshot without a receiver, so the old `this.`-
+    // based implementation crashed with "Cannot read properties of undefined".
+    let workbenchSnapshot = (() => {
+      try {
+        const raw = JSON.parse(localStorage.getItem('dsh-kube:workbench:snapshot:v1') || 'null')
+        if (raw && typeof raw === 'object') {
+          // Always start closed: the workbench's only entry point is the
+          // sidebar icon (requirement: no session tab). Restoring `visible`
+          // would auto-open the overlay on page load and cover the DSH
+          // conversation, leaving it "invisible and unreachable". Only the
+          // view preference is carried over.
+          return { visible: false, view: raw.view === 'cache' ? 'cache' : 'clusters' }
+        }
+      } catch (error) { /* privacy mode: fall through to the default */ }
+      return { visible: false, view: 'clusters' }
+    })()
+    const workbenchListeners = new Set()
+    const persistWorkbench = () => {
+      try {
+        localStorage.setItem('dsh-kube:workbench:snapshot:v1', JSON.stringify({ visible: workbenchSnapshot.visible, view: workbenchSnapshot.view }))
+      } catch (error) { /* ignore */ }
+    }
+    const workbenchService = {
+      subscribe(fn) { workbenchListeners.add(fn); return () => { workbenchListeners.delete(fn) } },
+      getSnapshot() { return workbenchSnapshot },
+      emit() { for (const fn of [...workbenchListeners]) fn() },
+      show(view) {
+        const nextView = view === 'cache' || view === 'clusters' ? view : workbenchSnapshot.view
+        if (!workbenchSnapshot.visible || workbenchSnapshot.view !== nextView) {
+          workbenchSnapshot = { visible: true, view: nextView }
+          persistWorkbench()
+          workbenchService.emit()
+        }
+      },
+      hide() {
+        if (workbenchSnapshot.visible) {
+          workbenchSnapshot = { visible: false, view: workbenchSnapshot.view }
+          persistWorkbench()
+          workbenchService.emit()
+        }
+      },
+      setView(view) {
+        if (view !== workbenchSnapshot.view && workbenchSnapshot.visible) {
+          workbenchSnapshot = { visible: true, view }
+          persistWorkbench()
+          workbenchService.emit()
+        }
+      },
+    }
+
+    // The four rightbar panes (detail / logs / shell / rules) open inside the
+    // workbench while the overlay is up; the DSH right sidebar is covered then.
+    // They live in a bottom panel that keeps one tab per opened resource, so
+    // several logs / shells / yaml views can stay open at once. Re-opening the
+    // same resource focuses its existing tab instead of stacking a duplicate.
+    let paneList = []
+    let paneActiveId = null
+    let paneSeq = 0
+    let paneSnapshot = null
+    const paneListeners = new Set()
+    const refreshPaneSnapshot = () => {
+      // useSyncExternalStore requires a stable getSnapshot reference: only swap
+      // the snapshot object when the store actually changed, or React loops.
+      paneSnapshot = paneList.length === 0 ? null : { panes: paneList, activeId: paneActiveId }
+    }
+    const paneKey = (kind, params) => {
+      const row = params && params.row
+      switch (kind) {
+        case 'detail': return `detail|${params.cluster}|${params.kind}|${row && row.name}`
+        case 'logs': return `logs|${params.cluster}|${params.namespace}|${params.pod}|${params.container || ''}`
+        case 'shell': return `shell|${params.id}`
+        case 'rules': return `rules|${params.cluster}|${params.kind}|${row && row.name}`
+        default: return `${kind}|${JSON.stringify(params || {})}`
+      }
+    }
+    const paneBus = {
+      subscribe(fn) { paneListeners.add(fn); return () => { paneListeners.delete(fn) } },
+      getSnapshot() { return paneSnapshot },
+      open(kind, params) {
+        const key = paneKey(kind, params)
+        const existing = paneList.find((pane) => pane.key === key)
+        if (existing) {
+          if (paneActiveId !== existing.id) {
+            paneActiveId = existing.id
+            refreshPaneSnapshot()
+            for (const fn of [...paneListeners]) fn()
+          }
+          return
+        }
+        paneList = [...paneList, { id: ++paneSeq, key, kind, params }]
+        paneActiveId = paneSeq
+        refreshPaneSnapshot()
+        for (const fn of [...paneListeners]) fn()
+      },
+      focus(id) {
+        if (paneActiveId !== id && paneList.some((pane) => pane.id === id)) {
+          paneActiveId = id
+          refreshPaneSnapshot()
+          for (const fn of [...paneListeners]) fn()
+        }
+      },
+      close(id) {
+        const next = paneList.filter((pane) => pane.id !== id)
+        if (next.length === paneList.length) return
+        paneList = next
+        if (paneActiveId === id) paneActiveId = next.length ? next[next.length - 1].id : null
+        refreshPaneSnapshot()
+        for (const fn of [...paneListeners]) fn()
+      },
+    }
+
+    // --- resident DSH conversation placement ---------------------------------
+
+    // The DSH conversation lives in the app tree; the workbench overlay covers
+    // it. Instead of re-parenting the node (which would fight React's own DOM
+    // bookkeeping), keep it where it is and float it over the chat pane with
+    // fixed positioning, restoring the inline styles when the chat (or the
+    // whole workbench) goes away.
+    function findDshConversationRoot(doc) {
+      let best = null
+      let bestArea = 0
+      const roots = doc.querySelectorAll('[data-phase]')
+      for (const root of roots) {
+        if (root.closest('[data-dkw-workbench]')) continue
+        if (!root.querySelector('[data-conversation-scroll]')) continue
+        const rect = root.getBoundingClientRect()
+        const area = rect.width * rect.height
+        if (area > bestArea) { best = root; bestArea = area }
+      }
+      return best || roots[0] || null
+    }
+
+    function placeDshSurface(root, rect) {
+      if (!root) return
+      const style = root.style
+      style.setProperty('position', 'fixed', 'important')
+      style.setProperty('left', `${rect.left}px`, 'important')
+      style.setProperty('top', `${rect.top}px`, 'important')
+      style.setProperty('width', `${rect.width}px`, 'important')
+      style.setProperty('height', `${rect.height}px`, 'important')
+      style.setProperty('z-index', '2147483647', 'important')
+      style.setProperty('margin', '0', 'important')
+    }
+
+    function releaseDshSurface(root) {
+      if (!root) return
+      const style = root.style
+      for (const prop of ['position', 'left', 'top', 'width', 'height', 'z-index', 'margin']) {
+        style.removeProperty(prop)
+      }
+    }
+
+    // --- activity bar icons --------------------------------------------------
+
+    function WbClustersIcon({ size }) {
+      const s = typeof size === 'number' ? size : 18
+      return h('svg', {
+        width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+        // stacked server rack: distinct from the round "+" of the add-cluster icon
+        h('rect', { x: 3.5, y: 4, width: 17, height: 6.5, rx: 1.5 }),
+        h('rect', { x: 3.5, y: 13.5, width: 17, height: 6.5, rx: 1.5 }),
+        h('circle', { cx: 7, cy: 7.25, r: 0.9, fill: 'currentColor', stroke: 'none' }),
+        h('circle', { cx: 7, cy: 16.75, r: 0.9, fill: 'currentColor', stroke: 'none' }),
+      )
+    }
+
+    function WbAddIcon({ size }) {
+      const s = typeof size === 'number' ? size : 18
+      return h('svg', {
+        width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+        h('circle', { cx: 12, cy: 12, r: 8.5 }),
+        h('path', { d: 'M12 8v8M8 12h8' }),
+      )
+    }
+
+    function WbCacheIcon({ size }) {
+      const s = typeof size === 'number' ? size : 18
+      return h('svg', {
+        width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+        h('ellipse', { cx: 12, cy: 5.5, rx: 8, ry: 3 }),
+        h('path', { d: 'M4 5.5v13c0 1.66 3.58 3 8 3s8-1.34 8-3v-13' }),
+        h('path', { d: 'M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3' }),
+      )
+    }
+
+    function WbChatIcon({ size }) {
+      const s = typeof size === 'number' ? size : 18
+      return h('svg', {
+        width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+        h('path', { d: 'M21 12a8.5 8.5 0 0 1-8.5 8.5c-1.6 0-3.1-.4-4.4-1.2L4 20.5l1.3-3.9A8.5 8.5 0 1 1 21 12Z' }),
+        h('path', { d: 'M8.5 12h.01M12 12h.01M15.5 12h.01' }),
+      )
+    }
+
+    function WbHomeIcon({ size }) {
+      const s = typeof size === 'number' ? size : 18
+      return h('svg', {
+        width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+        h('path', { d: 'M4 10.5 12 4l8 6.5V20h-5.5v-5h-5v5H4Z' }),
+      )
+    }
+
+    function WbOpenIcon({ size }) {
+      const s = typeof size === 'number' ? size : 18
+      return h('svg', {
+        width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+        h('path', { d: 'M15 3h6v6' }),
+        h('path', { d: 'M10 14 21 3' }),
+        h('path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }),
+      )
+    }
+
+    function WbPanelIcon({ size }) {
+      const s = typeof size === 'number' ? size : 18
+      return h('svg', {
+        width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+        h('rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }),
+        h('path', { d: 'M15 4v16' }),
+      )
+    }
+
+    // Fullscreen / exit-fullscreen glyphs, matching the DSH right sidebar's
+    // chrome (dsh-client-ui-sidebar-right FullscreenGlyph / ExitFullscreenGlyph).
+    function WbFullscreenIcon({ size }) {
+      const s = typeof size === 'number' ? size : 16
+      return h('svg', { width: s, height: s, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true },
+        h('path', {
+          d: 'M2.33203 10.4054V13.1681C2.33229 13.444 2.55605 13.6681 2.83203 13.6681H5.49512V14.6681H2.83203C2.00376 14.6681 1.33229 13.9963 1.33203 13.1681V10.4054H2.33203ZM14.6689 13.1681C14.6687 13.996 13.9968 14.6676 13.1689 14.6681H10.4951V13.6681H13.1689C13.4445 13.6676 13.6687 13.4437 13.6689 13.1681V10.4054H14.6689V13.1681ZM13.1689 1.33118C13.9969 1.33163 14.6688 2.00315 14.6689 2.83118V5.4054H13.6689V2.83118C13.6688 2.55544 13.4446 2.33162 13.1689 2.33118H10.4951V1.33118H13.1689ZM5.49512 2.33118H2.83203C2.55598 2.33118 2.33218 2.55516 2.33203 2.83118V5.4054H1.33203V2.83118C1.33218 2.00288 2.00369 1.33118 2.83203 1.33118H5.49512V2.33118Z',
+          fill: 'currentColor',
+        }),
+      )
+    }
+
+    function WbExitFullscreenIcon({ size }) {
+      const s = typeof size === 'number' ? size : 16
+      return h('svg', { width: s, height: s, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true },
+        h('path', { d: 'M9 2.5V6C9 6.26522 9.10536 6.51957 9.29289 6.70711C9.48043 6.89464 9.73478 7 10 7H13.5', stroke: 'currentColor' }),
+        h('path', { d: 'M7 13.5V10C7 9.73478 6.89464 9.48043 6.70711 9.29289C6.51957 9.10536 6.26522 9 6 9H2.5', stroke: 'currentColor' }),
+      )
+    }
+
+    // --- panel resizer (ported from dsh-vscode-workbench) ---------------------
+
+    const resizedPanelWidth = (startWidth, startX, nextX, direction, min, max) =>
+      Math.max(min, Math.min(max, Math.round(startWidth + (nextX - startX) * direction)))
+
+    function DvwPanelResizer({ className, label, size, min, max, defaultSize, direction, orientation = 'vertical', hideBelow, onHide, onResize }) {
+      const adjustsHeight = orientation === 'horizontal'
+      const coordinate = (event) => adjustsHeight ? event.clientY : event.clientX
+      const decreaseKey = adjustsHeight ? 'ArrowUp' : 'ArrowLeft'
+      const increaseKey = adjustsHeight ? 'ArrowDown' : 'ArrowRight'
+      const [dragging, setDragging] = useState(false)
+      const stopDragging = useRef(() => {})
+      useEffect(() => () => stopDragging.current(), [])
+      return h('div', {
+        className,
+        'data-dragging': dragging ? 'true' : undefined,
+        role: 'separator',
+        'aria-label': label,
+        'aria-orientation': orientation,
+        'aria-valuemin': min,
+        'aria-valuemax': max,
+        'aria-valuenow': Math.round(size),
+        tabIndex: 0,
+        title: `${label}，双击恢复默认`,
+        onDoubleClick: () => onResize(defaultSize),
+        onKeyDown: (event) => {
+          if (event.key === 'Home') { event.preventDefault(); onResize(defaultSize); return }
+          if (event.key !== decreaseKey && event.key !== increaseKey) return
+          event.preventDefault()
+          const pointerDelta = event.key === increaseKey ? 10 : -10
+          onResize(resizedPanelWidth(size, 0, pointerDelta, direction, min, max))
+        },
+        onPointerDown: (event) => {
+          if (event.button !== 0) return
+          event.preventDefault()
+          stopDragging.current()
+          const start = coordinate(event)
+          const handle = event.currentTarget
+          try { if (handle.setPointerCapture) handle.setPointerCapture(event.pointerId) } catch (error) { /* synthetic pointer in tests */ }
+          const previousCursor = document.body.style.cursor
+          const previousUserSelect = document.body.style.userSelect
+          document.body.style.cursor = adjustsHeight ? 'ns-resize' : 'ew-resize'
+          document.body.style.userSelect = 'none'
+          setDragging(true)
+          const move = (next) => onResize(resizedPanelWidth(size, start, coordinate(next), direction, min, max))
+          const cleanup = (commit = false, end = start) => {
+            window.removeEventListener('pointermove', move)
+            window.removeEventListener('pointerup', up)
+            window.removeEventListener('pointercancel', cancel)
+            window.removeEventListener('blur', cancel)
+            document.body.style.cursor = previousCursor
+            document.body.style.userSelect = previousUserSelect
+            setDragging(false)
+            stopDragging.current = () => {}
+            if (!commit) return
+            const nextSize = Math.round(size + (end - start) * direction)
+            if (hideBelow !== undefined && nextSize < hideBelow) { if (onHide) onHide(); return }
+            onResize(Math.max(min, Math.min(max, nextSize)))
+          }
+          const up = (next) => cleanup(true, coordinate(next))
+          const cancel = () => cleanup()
+          stopDragging.current = cancel
+          window.addEventListener('pointermove', move)
+          window.addEventListener('pointerup', up)
+          window.addEventListener('pointercancel', cancel)
+          window.addEventListener('blur', cancel)
+        },
+      })
+    }
+
+    // --- activity bar (ported from dsh-vscode-workbench) ----------------------
+
+    const normalizeActivityOrder = (value, known) => {
+      const saved = Array.isArray(value) ? value.filter((id) => typeof id === 'string' && known.includes(id)) : []
+      return [...new Set([...saved, ...known.filter((id) => !saved.includes(id))])]
+    }
+    const moveActivity = (order, id, before) => {
+      if (!order.includes(id) || (before !== undefined && !order.includes(before))) return [...order]
+      const next = order.filter((value) => value !== id)
+      const index = before === undefined ? next.length : next.indexOf(before)
+      if (index < 0) return [...order]
+      next.splice(index, 0, id)
+      return next
+    }
+    const toggleActivityHidden = (hidden, id) => hidden.includes(id) ? hidden.filter((value) => value !== id) : [...hidden, id]
+    const singleActiveActivity = (active, preferred) => preferred !== undefined && active.includes(preferred) ? preferred : active[0]
+    const normalizeActivityLayout = (order, fixed, views, bottom) => {
+      const known = [...fixed, ...views]
+      const saved = [...new Set((Array.isArray(order) ? order : []).filter((id) => known.includes(id))) ]
+      return [
+        ...fixed.filter((id) => !saved.includes(id)),
+        ...saved,
+        ...views.filter((id) => !saved.includes(id)),
+        ...normalizeActivityOrder(order, bottom),
+      ]
+    }
+
+    function ActivityBar({ t, views, fixed, bottom = [], order, hidden, onOrderChange, onHiddenChange }) {
+      const [menu, setMenu] = useState(undefined)
+      const drag = useRef(undefined)
+      const draggingRef = useRef(false)
+      const nodes = useRef(new Map())
+      const flip = useRef(undefined)
+      const didDrag = useRef(false)
+      const [draggingId, setDraggingId] = useState(undefined)
+      const [ghost, setGhost] = useState(undefined)
+      const [preview, setPreview] = useState(undefined)
+      const [lastActivated, setLastActivated] = useState(undefined)
+      const previewRef = useRef(undefined)
+      const orderRef = useRef(order)
+      const visibleRef = useRef([])
+      previewRef.current = preview
+
+      useEffect(() => {
+        if (menu === undefined) return undefined
+        const close = () => setMenu(undefined)
+        const escape = (event) => { if (event.key === 'Escape') close() }
+        window.addEventListener('pointerdown', close)
+        window.addEventListener('keydown', escape)
+        return () => {
+          window.removeEventListener('pointerdown', close)
+          window.removeEventListener('keydown', escape)
+        }
+      }, [menu])
+
+      // Animate the buttons sliding to their new slots after a reorder.
+      useLayoutEffect(() => {
+        const before = flip.current
+        flip.current = undefined
+        if (before === undefined || draggingRef.current) return
+        for (const [id, element] of nodes.current) {
+          const previous = before.get(id)
+          if (previous === undefined) continue
+          const delta = previous - element.getBoundingClientRect().top
+          if (Math.abs(delta) < 1) continue
+          if (element.animate) element.animate([{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }], { duration: 160, easing: 'ease' })
+        }
+      })
+
+      const visibleViews = views.filter((view) => !hidden.includes(view.id))
+      const visible = [...fixed, ...visibleViews, ...bottom]
+      visibleRef.current = visible
+      const bottomIds = bottom.map((view) => view.id)
+      const normalizedOrder = normalizeActivityLayout(order, fixed.map((view) => view.id), views.map((view) => view.id), bottomIds)
+      orderRef.current = normalizedOrder
+      const ordered = (preview || normalizedOrder).flatMap((id) => visible.filter((view) => view.id === id))
+      const main = ordered.filter((view) => !bottomIds.includes(view.id))
+      const footer = ordered.filter((view) => bottomIds.includes(view.id))
+      const activeId = singleActiveActivity(visible.filter((view) => view.active).map((view) => view.id), lastActivated)
+      const toggled = (id) => onHiddenChange(toggleActivityHidden(hidden, id))
+      const target = menu === undefined || menu.target === undefined ? undefined : views.find((view) => view.id === menu.target)
+
+      const capturePositions = () => {
+        flip.current = new Map([...nodes.current].map(([id, element]) => [id, element.getBoundingClientRect().top]))
+      }
+      const moveDrag = (clientX, clientY) => {
+        const state = drag.current
+        if (state === undefined) return
+        if (!state.active) {
+          if (Math.abs(clientX - state.x) + Math.abs(clientY - state.y) < 5) return
+          state.active = true
+          draggingRef.current = true
+          setDraggingId(state.id)
+        }
+        setGhost({ x: clientX, y: clientY })
+        const base = previewRef.current || orderRef.current
+        const visibleIds = new Set(visibleRef.current.map((view) => view.id))
+        const inFooter = bottomIds.includes(state.id)
+        const slots = base.filter((id) => visibleIds.has(id) && id !== state.id && bottomIds.includes(id) === inFooter)
+        if (slots.length === 0) return
+        let index = 0
+        for (const id of slots) {
+          const element = nodes.current.get(id)
+          if (element === undefined) continue
+          const rect = element.getBoundingClientRect()
+          if (clientY > rect.top + rect.height / 2) index += 1
+        }
+        const before = slots[index] || (inFooter ? undefined : base.find((id) => bottomIds.includes(id)))
+        const next = moveActivity(base, state.id, before)
+        if (next.join('|') === base.join('|')) return
+        capturePositions()
+        previewRef.current = next
+        setPreview(next)
+      }
+      const endDrag = () => {
+        const state = drag.current
+        drag.current = undefined
+        if (state && state.active) {
+          const next = previewRef.current
+          if (next !== undefined && next.join('|') !== orderRef.current.join('|')) {
+            didDrag.current = true
+            onOrderChange(next)
+          }
+        }
+        draggingRef.current = false
+        previewRef.current = undefined
+        setDraggingId(undefined)
+        setGhost(undefined)
+        setPreview(undefined)
+      }
+      const cancelDrag = () => {
+        drag.current = undefined
+        draggingRef.current = false
+        previewRef.current = undefined
+        setDraggingId(undefined)
+        setGhost(undefined)
+        setPreview(undefined)
+      }
+      const handlers = useRef({ moveDrag, endDrag, cancelDrag })
+      handlers.current = { moveDrag, endDrag, cancelDrag }
+      useEffect(() => {
+        const move = (event) => handlers.current.moveDrag(event.clientX, event.clientY)
+        const up = () => handlers.current.endDrag()
+        const cancel = () => handlers.current.cancelDrag()
+        window.addEventListener('pointermove', move)
+        window.addEventListener('pointerup', up)
+        window.addEventListener('pointercancel', cancel)
+        return () => {
+          window.removeEventListener('pointermove', move)
+          window.removeEventListener('pointerup', up)
+          window.removeEventListener('pointercancel', cancel)
+        }
+      }, [])
+      const beginDrag = (event, id) => {
+        if (event.button !== 0) return
+        didDrag.current = false
+        drag.current = { id, x: event.clientX, y: event.clientY, active: false }
+      }
+      const renderView = (view) => h('button', {
+        key: view.id,
+        ref: (element) => {
+          if (element === null) nodes.current.delete(view.id)
+          else nodes.current.set(view.id, element)
+        },
+        className: 'dkw-act',
+        'data-act-id': view.id,
+        'data-active': view.active ? 'true' : undefined,
+        'data-dragging': draggingId === view.id ? 'true' : undefined,
+        disabled: view.disabled,
+        'aria-expanded': view.expanded ? 'true' : undefined,
+        title: view.label,
+        'aria-label': view.label,
+        onPointerDown: (event) => beginDrag(event, view.id),
+        onClick: () => {
+          if (didDrag.current) { didDrag.current = false; return }
+          setLastActivated(view.id)
+          view.onActivate()
+        },
+        onContextMenu: (event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          setMenu({ x: event.clientX, y: event.clientY, target: views.includes(view) ? view.id : undefined })
+        },
+      }, view.icon)
+
+      // display:contents keeps the fixed ghost/menu out of the overlay grid
+      // while the nav itself stays a direct grid child.
+      return h('div', { className: 'dkw-activity-root', style: { display: 'contents' } }, [
+        h('nav', {
+          key: 'act',
+          className: 'dkw-activity',
+          onContextMenu: (event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY }) },
+        },
+          main.length > 0 ? h('div', { className: 'dkw-activity-main' }, main.map(renderView)) : null,
+          footer.length > 0 ? h('div', { className: 'dkw-activity-bottom' }, footer.map(renderView)) : null,
+        ),
+        draggingId !== undefined && ghost !== undefined
+          ? h('div', {
+              key: 'ghost',
+              className: 'dkw-activity-ghost',
+              style: { left: ghost.x, top: ghost.y },
+              'aria-hidden': true,
+            }, (() => {
+              const view = visible.find((view) => view.id === draggingId)
+              return view ? view.icon : null
+            })())
+          : null,
+        menu !== undefined
+          ? h('div', {
+              key: 'menu',
+              className: 'dkw-context-menu dkw-activity-menu',
+              role: 'menu',
+              style: { left: menu.x, top: menu.y },
+              onPointerDown: (event) => event.stopPropagation(),
+            },
+              target !== undefined
+                ? h('button', { role: 'menuitem', onClick: () => { toggled(target.id); setMenu(undefined) } }, t('workbench.hideView').replace('{label}', target.label))
+                : null,
+              target !== undefined ? h('div', { key: 'sep1', className: 'dkw-menu-separator' }) : null,
+              views.map((view) => h('button', {
+                role: 'menuitem',
+                key: view.id,
+                onClick: () => { toggled(view.id); setMenu(undefined) },
+              },
+                h('span', { className: 'dkw-menu-check' }, hidden.includes(view.id) ? '' : '✓'),
+                view.label,
+              )),
+              h('div', { key: 'sep2', className: 'dkw-menu-separator' }),
+              h('button', { role: 'menuitem', disabled: hidden.length === 0, onClick: () => { onHiddenChange([]); setMenu(undefined) } }, t('workbench.restoreViews')),
+            )
+          : null,
+      ])
+    }
+
+    // --- cluster explorer (side panel) --------------------------------------
+
+    function ClusterBrowser({ t, clusters, error, activeId, onOpen, onAdd, onEdit, onRemove, onMode, onRefresh }) {
+      const [query, setQuery] = useState('')
+      const q = query.trim().toLowerCase()
+      const filtered = q
+        ? clusters.filter((entry) =>
+            entry.name.toLowerCase().includes(q) || (entry.server || '').toLowerCase().includes(q))
+        : clusters
+      return h('div', { className: 'dkw-side-content' },
+        h('div', { className: 'dkw-side-head' },
+          h('span', { className: 'dkw-side-title' }, t('workbench.clusters')),
+          h('span', { className: 'dk-badge count' }, String(filtered.length)),
+          h('input', {
+            className: 'dkw-side-search',
+            type: 'search',
+            value: query,
+            placeholder: t('workbench.searchClusters'),
+            onChange: (event) => setQuery(event.target.value),
+          }),
+          h('button', { className: 'dkw-icon', onClick: onRefresh, title: t('refresh') }, '↻'),
+        ),
+        error ? h('div', { className: 'dk-error' }, error) : null,
+        filtered.length === 0
+          ? h('div', { className: 'dkw-side-empty' },
+              q
+                ? h('div', null, t('workbench.noMatch'))
+                : h('div', { style: { marginBottom: 10 } }, t('cluster.empty')),
+              q ? null : h('button', { className: 'dk-btn primary', onClick: onAdd }, t('cluster.add')),
+            )
+          : h('div', { className: 'dkw-cluster-list' },
+              filtered.map((entry) => h('div', {
+                key: entry.name,
+                className: 'dkw-cluster',
+                'data-active': entry.name === activeId ? 'true' : undefined,
+              },
+                h('div', {
+                  className: 'dkw-cluster-main',
+                  title: `ns ${entry.namespace || 'default'}`,
+                },
+                  h('span', { className: 'dkw-cluster-icon' }, h(KubeIcon, { size: 15 })),
+                  h('span', { className: 'dkw-cluster-name' }, entry.name),
+                  h('button', {
+                    className: 'dkw-cluster-open',
+                    title: t('workbench.open'),
+                    'aria-label': t('workbench.open'),
+                    onClick: () => onOpen(entry.name),
+                  }, h(WbOpenIcon, { size: 15 })),
+                ),
+                h('div', { className: 'dkw-cluster-actions' },
+                  h('select', {
+                    className: 'dkw-select',
+                    title: t('mode.hint'),
+                    value: entry.readOnly ? 'readonly' : 'readwrite',
+                    onChange: (event) => onMode(entry.name, event.target.value === 'readonly'),
+                  }, [
+                    h('option', { key: 'rw', value: 'readwrite' }, t('mode.readwrite')),
+                    h('option', { key: 'ro', value: 'readonly' }, t('mode.readonly')),
+                  ]),
+                  h('button', { className: 'dkw-cluster-action', onClick: () => onEdit(entry.name) }, t('cluster.edit')),
+                  h('button', { className: 'dkw-cluster-action danger', onClick: () => onRemove(entry.name) }, t('btn.remove')),
+                ),
+              )),
+            ),
+      )
+    }
+
+    // --- native DSH right sidebar dock ---------------------------------------
+    // Port of dsh-vscode-workbench's nativeSidebar.ts (MIT): lift the host's
+    // current right sidebar dock above the workbench overlay without moving
+    // its React tree, and shrink the overlay so the dock stays visible.
+    const ignoreMount = () => () => {}
+    const noSession = () => undefined
+    const nativePresentation = 'data-dkw-native-sidebar'
+    const nativeSidebarWidth = '--dkw-native-sidebar-width'
+    const nativePanelSelector = '[data-rightbar-col] [data-sidebar-right-panel][data-sidebar-right-session]'
+    const fullscreenFallbacks = new WeakMap()
+
+    function openNativeSidebarOnly(sidebar) {
+      if (!sidebar.shown) sidebar.toggle()
+    }
+
+    function findNativePanel(sessionId, open = false) {
+      return Array.from(document.querySelectorAll(nativePanelSelector)).find(node =>
+        node.dataset.sidebarRightSession === sessionId && node.closest('[hidden]') === null
+          && (!open || node.dataset.sidebarRightOpen === 'true'),
+      )
+    }
+
+    function findNativeExpandButton(panel) {
+      const frame = panel.closest('[data-rightbar-col]')?.parentElement
+      const buttons = frame?.querySelectorAll('[data-sidebar-right-expand]:not(:disabled)') ?? []
+      return Array.from(buttons).find(button => button.closest('[hidden]') === null)
+    }
+
+    function restorePushMode(sidebar, sessionId) {
+      const fallbacks = fullscreenFallbacks.get(sidebar)
+      if (!fallbacks?.has(sessionId) || sidebar.mounted.getSnapshot() !== sessionId) return
+      const panel = findNativePanel(sessionId)
+      if (panel === undefined) return
+      if (panel.dataset.sidebarRightPanel === 'push') {
+        fallbacks.delete(sessionId)
+        return
+      }
+      const exit = panel.querySelector('[data-sidebar-right-mode="push"]')
+      if (!exit) return
+      const expanded = sidebar.isExpanded()
+      const collapse = panel.querySelector('[data-sidebar-right-toggle]')
+      if (!expanded) {
+        if (!collapse) return
+        findNativeExpandButton(panel)?.click()
+        if (!sidebar.isExpanded()) return
+      }
+      fallbacks.delete(sessionId)
+      exit.click()
+      if (!expanded && sidebar.isExpanded()) collapse?.click()
+    }
+
+    function watchNativeSidebar(sessionId, onLayout) {
+      let panel = undefined
+      let column = null
+      let measured = undefined
+
+      const release = () => {
+        resize?.disconnect()
+        column?.removeAttribute(nativePresentation)
+        document.body.style.removeProperty(nativeSidebarWidth)
+      }
+      const measure = () => {
+        const fullscreen = panel?.dataset.sidebarRightPanel === 'fullscreen'
+        const pushAvailable = fullscreen && (column?.getBoundingClientRect().width ?? 0) > 0
+        const layout = panel === undefined ? undefined : { width: fullscreen ? 0 : panel.getBoundingClientRect().width, fullscreen, pushAvailable }
+        if (layout?.width === measured?.width && layout?.fullscreen === measured?.fullscreen && layout?.pushAvailable === measured?.pushAvailable) return
+        measured = layout
+        if (layout !== undefined) {
+          column?.setAttribute(nativePresentation, fullscreen ? 'fullscreen' : 'push')
+          document.body.style.setProperty(nativeSidebarWidth, `${layout.width}px`)
+        }
+        onLayout(layout)
+      }
+      const update = () => {
+        const next = findNativePanel(sessionId, true)
+        const nextColumn = next?.closest('[data-rightbar-col]') ?? null
+        if (next !== panel || nextColumn !== column) {
+          release()
+          if (next !== undefined) measured = undefined
+          panel = next
+          column = nextColumn
+          if (column !== null) resize?.observe(column)
+          if (panel !== undefined) resize?.observe(panel)
+        }
+        measure()
+      }
+
+      const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
+      const rightbarColumn = '[data-rightbar-col]'
+      const observer = new MutationObserver(records => {
+        if (records.some(record => (record.target instanceof Element && record.target.closest(rightbarColumn) !== null)
+          || [...record.addedNodes, ...record.removedNodes].some(node => node instanceof Element
+            && (node.matches(rightbarColumn) || node.querySelector(rightbarColumn) !== null)))) update()
+      })
+      observer.observe(document.body, {
+        subtree: true, childList: true, attributes: true,
+        attributeFilter: ['data-sidebar-right-session', 'data-sidebar-right-open', 'data-sidebar-right-panel', 'hidden'],
+      })
+      window.addEventListener('resize', measure)
+      update()
+      return () => {
+        observer.disconnect()
+        window.removeEventListener('resize', measure)
+        release()
+      }
+    }
+
+    function useNativeSidebar(sidebar, sessionId, visible) {
+      const mounted = useSyncExternalStore(
+        sidebar?.mounted.subscribe ?? ignoreMount,
+        sidebar?.mounted.getSnapshot ?? noSession,
+      )
+      const ready = sidebar !== undefined && sessionId !== undefined && mounted === sessionId
+      const [requestedSession, setRequestedSession] = useState(undefined)
+      const [dock, setDock] = useState(undefined)
+      const dismiss = useCallback(() => setRequestedSession(undefined), [])
+      const present = useCallback(() => {
+        if (!ready) return
+        setRequestedSession(sessionId)
+        if (sidebar !== undefined && !sidebar.isExpanded()) {
+          const panel = findNativePanel(sessionId)
+          const pushWidth = panel?.style.getPropertyValue('--dsh-sidebar-right-panel-width').trim() || panel?.style.width
+          const fullscreen = pushWidth === '0px' && panel?.dataset.sidebarRightPanel === 'push'
+            ? panel.querySelector('[data-sidebar-right-mode="fullscreen"]') : null
+          const expand = panel && findNativeExpandButton(panel)
+          if (fullscreen && expand) {
+            const fallbacks = fullscreenFallbacks.get(sidebar) ?? new Set()
+            fullscreenFallbacks.set(sidebar, fallbacks)
+            fallbacks.add(sessionId)
+            expand.click()
+            fullscreen.click()
+          } else sidebar.toggleExpanded()
+        }
+      }, [ready, sessionId])
+
+      useLayoutEffect(() => {
+        if (!visible || requestedSession !== sessionId) setRequestedSession(undefined)
+      }, [visible, sessionId, requestedSession])
+
+      useLayoutEffect(() => {
+        if (ready && fullscreenFallbacks.get(sidebar)?.has(sessionId)) {
+          queueMicrotask(() => restorePushMode(sidebar, sessionId))
+        }
+      }, [ready, sidebar, sessionId])
+
+      useLayoutEffect(() => {
+        if (!visible || !ready) return undefined
+        let wasOpen = false
+        const stop = watchNativeSidebar(sessionId, layout => {
+          const open = layout !== undefined
+          setDock(layout === undefined ? undefined : { sessionId, ...layout })
+          if (layout && (!layout.fullscreen || layout.pushAvailable)) restorePushMode(sidebar, sessionId)
+          if (!open && wasOpen) setRequestedSession(undefined)
+          wasOpen = open
+        })
+        return () => {
+          stop()
+          if (fullscreenFallbacks.get(sidebar)?.has(sessionId)) {
+            queueMicrotask(() => restorePushMode(sidebar, sessionId))
+          }
+          setDock(undefined)
+        }
+      }, [visible, ready, sessionId])
+
+      const shown = visible && ready && dock !== undefined && dock.sessionId === sessionId
+      const toggle = () => {
+        if (sidebar === undefined || sessionId === undefined || sidebar.mounted.getSnapshot() !== sessionId) return
+        if (shown) {
+          restorePushMode(sidebar, sessionId)
+          dismiss()
+          if (sidebar.isExpanded()) sidebar.toggleExpanded()
+        } else {
+          setRequestedSession(sessionId)
+          if (!sidebar.isExpanded()) {
+            const panel = findNativePanel(sessionId)
+            const pushWidth = panel?.style.getPropertyValue('--dsh-sidebar-right-panel-width').trim() || panel?.style.width
+            const fullscreen = pushWidth === '0px' && panel?.dataset.sidebarRightPanel === 'push'
+              ? panel.querySelector('[data-sidebar-right-mode="fullscreen"]') : null
+            const expand = panel && findNativeExpandButton(panel)
+            if (fullscreen && expand) {
+              const fallbacks = fullscreenFallbacks.get(sidebar) ?? new Set()
+              fullscreenFallbacks.set(sidebar, fallbacks)
+              fallbacks.add(sessionId)
+              expand.click()
+              fullscreen.click()
+            } else sidebar.toggleExpanded()
+          }
+        }
+      }
+      return { ready, shown, fullscreen: shown && dock.fullscreen, width: shown ? dock.width : 0, toggle, present, dismiss }
+    }
+
+    // --- pane window (detail / logs / shell / rules inside the workbench) ----
+
+    const PANE_COMPONENTS = {
+      detail: DetailTab,
+      logs: LogsPane,
+      shell: ShellPane,
+      rules: RulesPane,
+    }
+    const PANE_TITLE_KEYS = {
+      detail: 'detail.title',
+      logs: 'logs.title',
+      shell: 'shell.title',
+      rules: 'rules.title',
+    }
+    const PANE_ICONS = {
+      detail: DetailIcon,
+      logs: LogsIcon,
+      shell: WbShellIcon,
+      rules: WbRulesIcon,
+    }
+
+    const paneTabTitle = (pane) => {
+      const params = pane.params || {}
+      const bits = [params.cluster, params.namespace || params.kind, params.pod || params.name || params.id].filter(Boolean)
+      return bits.length ? bits.join(' · ') : pane.kind
+    }
+    // Tab label is icon + the resource name (e.g. "ccc-platform--path-finder"),
+    // the kind is only a fallback when the pane has no named resource.
+    const paneResourceName = (pane) => {
+      const params = pane.params || {}
+      if (params.pod) return params.pod
+      if (params.row && params.row.name) return params.row.name
+      if (params.name) return params.name
+      if (params.id) return params.id
+      return ''
+    }
+    const paneTabLabel = (t, pane) => paneResourceName(pane) || t(PANE_TITLE_KEYS[pane.kind] || 'detail.title')
+
+    function PanePanel({ t, panes, activeId, onClose, onActivate, onPaneContextMenu, paneWidth, paneWidthMax, onResizePane, maximized, onToggleMaximize }) {
+      if (!panes.length) return null
+      // All opened panes stay mounted (like the DSH right sidebar), so switching
+      // tabs does not kill a running shell or logs stream; only closing a tab
+      // really tears the pane down.
+      return h('div', { className: 'dkw-pane' },
+        h(DvwPanelResizer, {
+          className: 'dkw-pane-resizer',
+          label: t('workbench.resizePanel'),
+          size: paneWidth,
+          min: 280,
+          max: paneWidthMax,
+          defaultSize: 420,
+          direction: -1,
+          onResize: onResizePane,
+        }),
+        h('div', { className: 'dkw-pane-tabs' },
+          h('div', { className: 'dkw-pane-tab-list' },
+            panes.map((pane) => h('div', {
+              key: pane.id,
+              className: 'dkw-pane-tab',
+              'data-active': pane.id === activeId ? 'true' : undefined,
+              onClick: () => onActivate(pane.id),
+              onContextMenu: (event) => {
+                event.preventDefault()
+                if (onPaneContextMenu) onPaneContextMenu(pane.id, event.clientX, event.clientY)
+              },
+              title: paneTabTitle(pane),
+            },
+              h('span', { className: 'dkw-pane-tab-icon' }, h(PANE_ICONS[pane.kind] || DetailIcon, { size: 14 })),
+              h('span', { className: 'dkw-pane-tab-name' }, paneTabLabel(t, pane)),
+              h('button', {
+                className: 'dkw-pane-tab-close',
+                title: t('workbench.closePane'),
+                'aria-label': t('workbench.closePane'),
+                onClick: (event) => { event.stopPropagation(); onClose(pane.id) },
+              }, '×'),
+            )),
+          ),
+          h('button', {
+            className: 'dkw-pane-tab-max',
+            'data-active': maximized === 'pane' ? 'true' : undefined,
+            title: maximized === 'pane' ? t('workbench.exitFullscreen') : t('workbench.toFullscreen'),
+            'aria-label': maximized === 'pane' ? t('workbench.exitFullscreen') : t('workbench.toFullscreen'),
+            onClick: () => onToggleMaximize('pane'),
+          }, h(maximized === 'pane' ? WbExitFullscreenIcon : WbFullscreenIcon, { size: 14 })),
+        ),
+        h('div', { className: 'dkw-pane-body' },
+          panes.map((pane) => {
+            const Component = PANE_COMPONENTS[pane.kind] || DetailTab
+            // The four panes were written for the DSH right sidebar and read
+            // their navigation params through useTabInfo. Feed them the same
+            // shape from the pane bus so they render unchanged here.
+            const useTabInfoShim = () => ({ tab: { navigation: { params: pane.params } } })
+            return h('div', {
+              key: pane.id,
+              className: 'dkw-pane-item',
+              style: pane.id === activeId ? null : { display: 'none' },
+            }, h(Component, { useTabInfo: useTabInfoShim, t }))
+          }),
+        ),
+      )
+    }
+
+    // --- the workbench itself ------------------------------------------------
+
+    function KubeWorkbench({ t, layout, sidebarRight, openDetail, openLogs, openShell, openRules }) {
+      useStyles()
+      const visible = useSyncExternalStore(workbenchService.subscribe, workbenchService.getSnapshot).visible
+      const paneSnap = useSyncExternalStore(paneBus.subscribe, paneBus.getSnapshot)
+      const panes = (paneSnap && paneSnap.panes) || []
+      const paneActiveId = paneSnap ? paneSnap.activeId : null
+      const sessionId = useSyncExternalStore(
+        sidebarRight?.mounted.subscribe ?? ignoreMount,
+        sidebarRight?.mounted.getSnapshot ?? noSession,
+      )
+      const nativeSidebar = useNativeSidebar(sidebarRight, sessionId, visible)
+      const [chatVisible, setChatVisible] = useState(() => {
+        try { return localStorage.getItem('dsh-kube:chat-visible') !== '0' } catch { return true }
+      })
+      const [chatWidth, setChatWidth] = useState(() => {
+        try { return Number(localStorage.getItem('dsh-kube:chat-width')) || 380 } catch { return 380 }
+      })
+      const [paneWidth, setPaneWidth] = useState(() => {
+        try {
+          const value = Number(localStorage.getItem('dsh-kube:pane-width'))
+          return Number.isFinite(value) && value >= 280 ? value : 420
+        } catch { return 420 }
+      })
+      const [sideWidth, setSideWidth] = useState(() => {
+        try {
+          const value = Number(localStorage.getItem('dsh-kube:side-width'))
+          return Number.isFinite(value) && value >= 200 ? value : 272
+        } catch { return 272 }
+      })
+      const [editorVisible, setEditorVisible] = useState(() => {
+        // Restored cluster tabs keep the editor open; with nothing to show the
+        // editor column stays collapsed until a cluster is opened.
+        try {
+          const raw = JSON.parse(localStorage.getItem('dsh-kube:workbench-tabs') || 'null')
+          return !!(raw && Array.isArray(raw.tabs) && raw.tabs.length)
+        } catch { return false }
+      })
+      const [paneVisible, setPaneVisible] = useState(() => {
+        const snap = paneBus.getSnapshot()
+        return !!(snap && snap.panes.length)
+      })
+      const [sideView, setSideView] = useState(() => {
+        const snap = workbenchService.getSnapshot()
+        return snap && snap.view === 'cache' ? 'cache' : 'clusters'
+      }) // 'clusters' | 'cache'
+      const [sideVisible, setSideVisible] = useState(true)
+      const [activityOrder, setActivityOrder] = useState(() => {
+        try {
+          const raw = JSON.parse(localStorage.getItem('dsh-kube:activity-order') || 'null')
+          return Array.isArray(raw) ? raw : []
+        } catch { return [] }
+      })
+      const [activityHidden, setActivityHidden] = useState(() => {
+        try {
+          const raw = JSON.parse(localStorage.getItem('dsh-kube:activity-hidden') || 'null')
+          return Array.isArray(raw) ? raw : []
+        } catch { return [] }
+      })
+      const [tabMenu, setTabMenu] = useState(undefined) // { x, y, id }
+      const [paneMenu, setPaneMenu] = useState(undefined) // { x, y, id }
+      const [maximized, setMaximized] = useState(null) // null | 'editor' | 'pane'
+      const [tabs, setTabs] = useState(() => {
+        // Restore open cluster tabs so they survive leaving the workbench.
+        try {
+          const raw = JSON.parse(localStorage.getItem('dsh-kube:workbench-tabs') || 'null')
+          if (raw && Array.isArray(raw.tabs)) return raw.tabs.map((id) => ({ id, cluster: { name: id } }))
+        } catch {}
+        return []
+      }) // [{ id, cluster }]
+      const [activeId, setActiveId] = useState(() => {
+        try {
+          const raw = JSON.parse(localStorage.getItem('dsh-kube:workbench-tabs') || 'null')
+          if (raw && typeof raw.active === 'string') return raw.active
+        } catch {}
+        return null
+      })
+      const [clusters, setClusters] = useState([])
+      const [clusterError, setClusterError] = useState(null)
+      const [modal, setModal] = useState(null) // { mode: 'add' } | { mode: 'edit', name, yaml }
+      const [reloadTick, setReloadTick] = useState(0)
+      const [notice, setNotice] = useState(null)
+      const overlayRef = useRef(null)
+      const surfaceRef = useRef(null)
+      const tabsRef = useRef(tabs)
+      tabsRef.current = tabs
+      const chatVisibleRef = useRef(chatVisible)
+      chatVisibleRef.current = chatVisible
+      const chatMountedRef = useRef(false)
+      const paneVisibleRef = useRef(paneVisible)
+      paneVisibleRef.current = paneVisible
+      // Number of open panes in the last snapshot; used to detect that a NEW
+      // pane was opened (reveal the panel / exit fullscreen) without reacting
+      // to unrelated state changes such as the maximized column itself.
+      const paneCountRef = useRef(paneSnap ? paneSnap.panes.length : 0)
+      // Fullscreen (editor / pane) hides the other columns including the chat
+      // pane, so the docked conversation surface is released while maximized.
+      const chatShown = chatVisible && !maximized
+
+      // Cluster list for the explorer window.
+      useEffect(() => {
+        let alive = true
+        call('clusters').then((result) => {
+          if (!alive) return
+          if (result.ok) {
+            const list = result.clusters || []
+            setClusters(list)
+            setClusterError(null)
+            setTabs((prev) => prev.map((tab) => {
+              const entry = list.find((cluster) => cluster.name === tab.id)
+              return entry ? { ...tab, cluster: entry } : tab
+            }))
+          }
+          else { setClusterError(result.error || 'load failed'); setClusters([]) }
+        }).catch((failure) => {
+          if (alive) { setClusterError(String(failure?.message || failure)); setClusters([]) }
+        })
+        return () => { alive = false }
+      }, [reloadTick])
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('dsh-kube:workbench-tabs', JSON.stringify({ tabs: tabs.map((tab) => tab.id), active: activeId }))
+        } catch {}
+      }, [tabs, activeId])
+
+      useEffect(() => {
+        try { localStorage.setItem('dsh-kube:activity-order', JSON.stringify(activityOrder)) } catch {}
+      }, [activityOrder])
+
+      useEffect(() => {
+        try { localStorage.setItem('dsh-kube:activity-hidden', JSON.stringify(activityHidden)) } catch {}
+      }, [activityHidden])
+
+      // Close the tab / pane context menu on outside click / Escape.
+      useEffect(() => {
+        if (tabMenu === undefined && paneMenu === undefined) return undefined
+        const close = () => { setTabMenu(undefined); setPaneMenu(undefined) }
+        const escape = (event) => { if (event.key === 'Escape') close() }
+        window.addEventListener('pointerdown', close)
+        window.addEventListener('keydown', escape)
+        return () => {
+          window.removeEventListener('pointerdown', close)
+          window.removeEventListener('keydown', escape)
+        }
+      }, [tabMenu, paneMenu])
+
+      const refreshClusters = useCallback(() => setReloadTick((n) => n + 1), [])
+
+      const openCluster = useCallback((name) => {
+        if (!name) return
+        if (maximized && maximized !== 'editor') setMaximized(null)
+        setEditorVisible(true)
+        setActiveId(name)
+        setTabs((prev) => prev.some((tab) => tab.id === name)
+          ? prev
+          : [...prev, { id: name, cluster: clusters.find((entry) => entry.name === name) || { name } }])
+      }, [clusters, maximized])
+
+      const closeTab = useCallback((id) => {
+        const list = tabsRef.current
+        const index = list.findIndex((tab) => tab.id === id)
+        const next = list.filter((tab) => tab.id !== id)
+        setTabs(next)
+        if (activeId === id) {
+          setActiveId((next[index] || next[index - 1] || next[0] || null)?.id ?? null)
+        }
+      }, [activeId])
+
+      // Opening a NEW pane (detail / logs / shell / rules) reveals the panel
+      // even if the user had toggled it off manually, and exits a fullscreen
+      // editor column so the new pane is visible. The maximized column must
+      // NOT be part of this effect's inputs: toggling the editor fullscreen
+      // while a pane is already open must not get cancelled by it.
+      useEffect(() => {
+        const count = paneSnap ? paneSnap.panes.length : 0
+        if (count > paneCountRef.current) {
+          if (!paneVisibleRef.current) setPaneVisible(true)
+          if (maximized && maximized !== 'pane') setMaximized(null)
+        }
+        paneCountRef.current = count
+      }, [paneSnap])
+
+      // Dock the DSH conversation over the chat pane. The conversation content
+      // only exists in the DOM while the DSH conversation is the active main
+      // panel, so while the chat is shown we keep the conversation selected
+      // (selectPanel(null)) and pin its root into the chat pane. When the chat
+      // or the workbench hides, the root is released (and the main panel is
+      // switched back by toggleChat / the entry launcher).
+      useLayoutEffect(() => {
+        if (!visible || !chatShown) {
+          if (surfaceRef.current) { releaseDshSurface(surfaceRef.current); surfaceRef.current = null }
+          chatMountedRef.current = false
+          return undefined
+        }
+        if (layout && !chatMountedRef.current) {
+          try { layout.selectPanel(null) } catch (error) { /* layout may not expose selectPanel */ }
+          chatMountedRef.current = true
+        }
+        const overlay = overlayRef.current
+        if (!overlay) return undefined
+        let surface = null
+        let raf = 0
+        let ro = null
+        const place = () => {
+          raf = 0
+          if (!surface) {
+            surface = findDshConversationRoot(document)
+            if (!surface) return
+            surfaceRef.current = surface
+          }
+          const anchor = overlay.querySelector('.dkw-chat-body')
+          if (!anchor) return
+          const rect = anchor.getBoundingClientRect()
+          // Guard against a degenerate anchor rect (layout still settling or
+          // the pane collapsed): pinning at 0-sized coordinates would park the
+          // conversation somewhere invisible. The watchdog below keeps
+          // retrying until the rect is real.
+          if (rect.width < 40 || rect.height < 40) return
+          // Inset the pinned conversation slightly inside the chat body so the
+          // chat's container frame stays visible around it and the resize
+          // handle on the chat's left edge is never covered by the surface.
+          const inset = 4
+          placeDshSurface(surface, {
+            left: rect.left + inset,
+            top: rect.top + inset,
+            width: rect.width - inset * 2,
+            height: rect.height - inset * 2,
+          })
+        }
+        const schedule = () => { if (!raf) raf = requestAnimationFrame(place) }
+        // Watchdog: re-verify the conversation is actually pinned. rAF (and
+        // ResizeObserver) do not fire while the tab is hidden, so a pin that
+        // was skipped (conversation mounted late, rect degenerate at first
+        // scan, or the tab was backgrounded) would never self-heal and the
+        // chat pane would stay empty. Every 500 ms, if the surface is missing
+        // or lost its pin, re-select the conversation panel and place it
+        // directly (no rAF).
+        // Watchdog: re-verify the conversation is actually pinned at the chat
+        // body's current rect. rAF (and ResizeObserver) do not fire while the
+        // tab is hidden, so a pin that was skipped (conversation mounted late,
+        // rect degenerate at first scan, or a resize that happened while the
+        // tab was backgrounded) would never self-heal and the conversation
+        // would drift away from the chat pane. Every 500 ms, unless the
+        // surface is pinned exactly at the anchor rect, re-select the
+        // conversation panel and place it directly (no rAF).
+        const INSET = 4
+        const watchdog = window.setInterval(() => {
+          const current = surfaceRef.current
+          const anchor = overlay.querySelector('.dkw-chat-body')
+          const rect = anchor ? anchor.getBoundingClientRect() : null
+          let inPlace = false
+          if (current && rect && rect.width >= 40 && rect.height >= 40) {
+            const cur = current.getBoundingClientRect()
+            inPlace = current.style.position === 'fixed' &&
+              Math.abs(cur.x - (rect.x + INSET)) < 2 &&
+              Math.abs(cur.y - (rect.y + INSET)) < 2 &&
+              Math.abs(cur.width - (rect.width - INSET * 2)) < 2 &&
+              Math.abs(cur.height - (rect.height - INSET * 2)) < 2
+          }
+          if (inPlace) return
+          if (layout) { try { layout.selectPanel(null) } catch (error) { /* layout may not expose selectPanel */ } }
+          place()
+        }, 500)
+        const anchorEl = overlay.querySelector('.dkw-chat-body')
+        if (anchorEl) {
+          ro = new ResizeObserver(schedule)
+          ro.observe(anchorEl)
+        }
+        const mo = new MutationObserver(() => {
+          const next = findDshConversationRoot(document)
+          if (next !== surface) {
+            if (surface) releaseDshSurface(surface)
+            surface = next
+            surfaceRef.current = next
+            schedule()
+          }
+        })
+        mo.observe(document.body, { childList: true, subtree: true })
+        window.addEventListener('resize', schedule)
+        schedule()
+        return () => {
+          window.clearInterval(watchdog)
+          if (raf) cancelAnimationFrame(raf)
+          if (ro) ro.disconnect()
+          mo.disconnect()
+          window.removeEventListener('resize', schedule)
+          if (surface) releaseDshSurface(surface)
+          if (surfaceRef.current) releaseDshSurface(surfaceRef.current)
+          surfaceRef.current = null
+        }
+      }, [visible, chatShown, layout])
+
+      // Responsive layout: the side / editor / details / chat columns share
+      // the available width. The user-set widths are preferences; the actual
+      // columns scale proportionally so the editor keeps a usable minimum on
+      // small screens (instead of being covered by the details pane), and when
+      // the editor is hidden the other panes grow to fill the freed space.
+      const layoutInputsRef = useRef(null)
+      layoutInputsRef.current = {
+        sideVisible, editorVisible, paneVisible: paneVisible && panes.length > 0, chatVisible,
+        sideWidth, paneWidth, chatWidth, maximized, dockWidth: nativeSidebar.shown ? nativeSidebar.width : 0,
+      }
+      useLayoutEffect(() => {
+        const overlay = overlayRef.current
+        if (!overlay || !visible) return undefined
+        const apply = () => {
+          const { sideVisible, editorVisible, paneVisible, chatVisible, sideWidth, paneWidth, chatWidth, maximized } = layoutInputsRef.current
+          if (maximized) {
+            // Fullscreen: the maximized column takes the whole width.
+            const avail = Math.max(0, overlay.clientWidth - 48 - 6)
+            overlay.style.setProperty('--dvw-side-width', '0px')
+            overlay.style.setProperty('--dvw-main-width', maximized === 'editor' ? `${avail}px` : '0px')
+            overlay.style.setProperty('--dvw-pane-width', maximized === 'pane' ? `${avail}px` : '0px')
+            overlay.style.setProperty('--dvw-chat-width', '0px')
+            return
+          }
+          let margins = 0
+          if (sideVisible) margins += 6
+          if (editorVisible) margins += 6
+          if (paneVisible) margins += 6
+          if (chatVisible) margins += 6
+          const avail = Math.max(0, overlay.clientWidth - 48 - margins)
+          const wantSide = sideVisible ? sideWidth : 0
+          const wantPane = paneVisible ? paneWidth : 0
+          const wantChat = chatVisible ? chatWidth : 0
+          const fixed = wantSide + wantPane + wantChat
+          let side, pane, chat, main
+          if (editorVisible) {
+            const mainMin = Math.min(280, Math.floor(avail * 0.25))
+            const scale = fixed > 0 ? Math.min(1, Math.max(0, avail - mainMin) / fixed) : 1
+            side = Math.round(wantSide * scale)
+            pane = Math.round(wantPane * scale)
+            chat = Math.round(wantChat * scale)
+            main = Math.max(0, avail - side - pane - chat)
+          } else {
+            // Editor hidden: the remaining panels grow (proportionally to
+            // their preferred widths) to fill the whole available width.
+            const scale = fixed > 0 ? avail / fixed : 1
+            side = Math.round(wantSide * scale)
+            pane = Math.round(wantPane * scale)
+            chat = Math.round(wantChat * scale)
+            main = 0
+          }
+          overlay.style.setProperty('--dvw-side-width', side ? `${side}px` : '0px')
+          overlay.style.setProperty('--dvw-main-width', main ? `${main}px` : '0px')
+          overlay.style.setProperty('--dvw-pane-width', pane ? `${pane}px` : '0px')
+          overlay.style.setProperty('--dvw-chat-width', chat ? `${chat}px` : '0px')
+        }
+        apply()
+        window.addEventListener('resize', apply)
+        return () => window.removeEventListener('resize', apply)
+      }, [visible, sideVisible, editorVisible, paneVisible && panes.length > 0, chatVisible, sideWidth, paneWidth, chatWidth, maximized, nativeSidebar.shown, nativeSidebar.width, layoutInputsRef])
+
+      const toggleChat = useCallback(() => {
+        // A column hidden by fullscreen: restore the layout first.
+        if (maximized) {
+          setMaximized(null)
+          if (!chatVisibleRef.current) {
+            setChatVisible(true)
+            try { localStorage.setItem('dsh-kube:chat-visible', '1') } catch {}
+          }
+          if (layout) {
+            try { layout.selectPanel(null) } catch (error) { /* not available */ }
+          }
+          return
+        }
+        const next = !chatVisibleRef.current
+        setChatVisible(next)
+        try { localStorage.setItem('dsh-kube:chat-visible', next ? '1' : '0') } catch {}
+        if (layout) {
+          try { layout.selectPanel(next ? null : PANEL_ID) } catch (error) { /* not available */ }
+        }
+      }, [layout, maximized])
+
+      const toggleEditor = useCallback(() => {
+        if (maximized === 'editor') { setMaximized(null); return }
+        setEditorVisible((value) => !value)
+      }, [maximized])
+      const togglePane = useCallback(() => {
+        if (maximized === 'pane') { setMaximized(null); return }
+        setPaneVisible((value) => !value)
+      }, [maximized])
+
+      const toggleMaximize = useCallback((column) => {
+        setMaximized((value) => (value === column ? null : column))
+        if (column === 'editor') setEditorVisible(true)
+        if (column === 'pane') setPaneVisible(true)
+      }, [])
+
+      const persistChatWidth = useCallback((size) => {
+        setChatWidth(size)
+        try { localStorage.setItem('dsh-kube:chat-width', String(size)) } catch {}
+      }, [])
+      const persistSideWidth = useCallback((size) => {
+        setSideWidth(size)
+        try { localStorage.setItem('dsh-kube:side-width', String(size)) } catch {}
+      }, [])
+      const persistPaneWidth = useCallback((size) => {
+        setPaneWidth(size)
+        try { localStorage.setItem('dsh-kube:pane-width', String(size)) } catch {}
+      }, [])
+
+      const switchView = useCallback((view) => {
+        if (maximized) setMaximized(null)
+        if (sideView === view) { setSideVisible((v) => !v); return }
+        setSideView(view)
+        setSideVisible(true)
+        workbenchService.setView(view)
+      }, [sideView, maximized])
+
+      const addCluster = useCallback(() => {
+        if (maximized) setMaximized(null)
+        setSideView('clusters')
+        setSideVisible(true)
+        setModal({ mode: 'add' })
+      }, [maximized])
+
+      const editCluster = useCallback(async (name) => {
+        try {
+          const result = await call('cluster', { cluster: name })
+          if (!result.ok) { setNotice(result.error); return }
+          setModal({ mode: 'edit', name: result.name, yaml: result.yaml })
+        } catch (failure) { setNotice(String(failure?.message || failure)) }
+      }, [])
+
+      const removeCluster = useCallback(async (name) => {
+        if (!window.confirm(t('cluster.deleteConfirm').replace('{name}', name))) return
+        try {
+          const result = await call('remove', { name })
+          if (!result.ok) setNotice(result.error)
+        } catch (failure) { setNotice(String(failure?.message || failure)) }
+        setTabs((prev) => prev.filter((tab) => tab.id !== name))
+        refreshClusters()
+      }, [refreshClusters, t])
+
+      const setClusterMode = useCallback(async (name, readOnly) => {
+        try {
+          const result = await call('set-cluster-mode', { cluster: name, readOnly })
+          if (!result.ok) setNotice(result.error)
+        } catch (failure) { setNotice(String(failure?.message || failure)) }
+        refreshClusters()
+      }, [refreshClusters])
+
+      const closeModal = useCallback(() => {
+        setModal(null)
+        refreshClusters()
+      }, [refreshClusters])
+
+      if (!visible) return null
+
+      const activeCluster = tabs.find((tab) => tab.id === activeId)?.cluster?.name || ''
+      const editorShown = editorVisible || maximized === 'editor'
+      const paneShown = (paneVisible && panes.length > 0) || maximized === 'pane'
+      const sideShown = sideVisible && !maximized
+      const editorEmpty = !editorShown || tabs.length === 0
+      const paneWidthMax = Math.round(window.innerWidth * 0.55)
+
+      const activityViews = [
+        { id: 'clusters', label: t('workbench.actions.clusters'), icon: h(WbClustersIcon, { size: 20 }), active: sideShown && sideView === 'clusters', onActivate: () => switchView('clusters') },
+        { id: 'add', label: t('workbench.actions.add'), icon: h(WbAddIcon, { size: 20 }), active: false, onActivate: addCluster },
+        { id: 'cache', label: t('workbench.actions.cache'), icon: h(WbCacheIcon, { size: 20 }), active: sideShown && sideView === 'cache', onActivate: () => switchView('cache') },
+      ]
+      const activityFixed = [
+        { id: 'editor', label: t('workbench.toggleEditor'), icon: h(KubeIcon, { size: 20 }), active: editorShown, onActivate: toggleEditor },
+        { id: 'pane', label: t('workbench.actions.pane'), icon: h(WbPanelIcon, { size: 20 }), active: paneShown, onActivate: togglePane },
+        { id: 'chat', label: t('workbench.actions.chat'), icon: h(WbChatIcon, { size: 20 }), active: chatShown, onActivate: toggleChat },
+      ]
+      const activityBottom = [
+        { id: 'home', label: t('workbench.actions.home'), icon: h(WbHomeIcon, { size: 20 }), active: false, onActivate: () => workbenchService.hide() },
+      ]
+
+      return h('div', {
+        ref: overlayRef,
+        className: 'dkw-overlay',
+        'data-dkw-workbench': true,
+        'data-dkw-chat': chatShown ? 'true' : undefined,
+        'data-dkw-editor-empty': editorEmpty ? 'true' : undefined,
+        'data-dkw-primary-side': sideShown ? 'true' : undefined,
+        'data-dkw-status': 'true',
+        'data-dkw-pane': paneShown ? 'true' : undefined,
+        'data-dkw-native-sidebar': nativeSidebar.shown ? 'true' : undefined,
+        // The four column widths are owned exclusively by the responsive
+        // layout effect below (it computes scaled values from these same
+        // preferences). Keeping them here too would re-apply the raw
+        // preferences on every render and undo the effect's computation
+        // whenever the effect does not re-run.
+        style: {},
+        role: 'dialog',
+        'aria-label': t('workbench.title'),
+      },
+        h(ActivityBar, {
+          t,
+          views: activityViews,
+          fixed: activityFixed,
+          bottom: activityBottom,
+          order: activityOrder,
+          hidden: activityHidden,
+          onOrderChange: setActivityOrder,
+          onHiddenChange: setActivityHidden,
+        }),
+        h('aside', { className: 'dkw-side', 'data-side-width': sideShown ? sideWidth : 0 },
+          sideView === 'cache'
+            ? h('div', { className: 'dkw-side-content' }, h(CacheConfig, { t }))
+            : h(ClusterBrowser, {
+                t,
+                clusters,
+                error: clusterError,
+                activeId: activeCluster,
+                onOpen: openCluster,
+                onAdd: addCluster,
+                onEdit: editCluster,
+                onRemove: removeCluster,
+                onMode: setClusterMode,
+                onRefresh: refreshClusters,
+              }),
+          sideShown
+            ? h(DvwPanelResizer, {
+                className: 'dkw-side-resizer',
+                label: t('workbench.resizeSide'),
+                size: sideWidth,
+                min: 200,
+                max: 480,
+                defaultSize: 272,
+                direction: 1,
+                hideBelow: 100,
+                onHide: () => setSideVisible(false),
+                onResize: persistSideWidth,
+              })
+            : null,
+        ),
+        h('main', { className: 'dkw-main' },
+          tabs.length > 0
+            ? h('div', { className: 'dkw-tabs' },
+                h('div', { className: 'dkw-tab-list' },
+                  tabs.map((tab) => h('button', {
+                    key: tab.id,
+                    className: 'dkw-tab',
+                    'data-active': tab.id === activeId ? 'true' : undefined,
+                    title: (tab.cluster && tab.cluster.server) || tab.id,
+                    onClick: () => setActiveId(tab.id),
+                    onAuxClick: (event) => { if (event.button === 1) closeTab(tab.id) },
+                    onContextMenu: (event) => {
+                      event.preventDefault()
+                      setTabMenu({ x: event.clientX, y: event.clientY, id: tab.id })
+                    },
+                  },
+                    h('span', { className: 'dkw-tab-icon' }, h(KubeIcon, { size: 15 })),
+                    h('span', { className: 'dkw-tab-name' }, (tab.cluster && tab.cluster.name) || tab.id),
+                    h('span', {
+                      className: 'dkw-tab-close',
+                      title: t('btn.close'),
+                      onClick: (event) => { event.stopPropagation(); closeTab(tab.id) },
+                    }, '×'),
+                  )),
+                ),
+                h('button', {
+                  className: 'dkw-tab-max',
+                  'data-active': maximized === 'editor' ? 'true' : undefined,
+                  title: maximized === 'editor' ? t('workbench.exitFullscreen') : t('workbench.toFullscreen'),
+                  'aria-label': maximized === 'editor' ? t('workbench.exitFullscreen') : t('workbench.toFullscreen'),
+                  onClick: () => toggleMaximize('editor'),
+                }, h(maximized === 'editor' ? WbExitFullscreenIcon : WbFullscreenIcon, { size: 14 })),
+              )
+            : null,
+          activeId
+            ? h('div', {
+                className: 'dkw-editor',
+                style: { '--dsh-conversation-viewport-height': '100%', '--dsh-composer-height': '0px' },
+              },
+                h('div', { className: 'dkw-editor-body' },
+                  h(ResourceView, {
+                    t,
+                    cluster: activeCluster,
+                    onSwitchCluster: openCluster,
+                    openDetail, openLogs, openShell, openRules,
+                  }),
+                ),
+              )
+            : h('div', { className: 'dkw-empty' },
+                h('div', null,
+                  h('strong', null, t('workbench.emptyTabs')),
+                  h('div', null, t('workbench.emptyHint')),
+                ),
+              ),
+        ),
+        paneShown
+          ? (panes.length
+            ? h(PanePanel, {
+                t,
+                panes,
+                activeId: paneActiveId,
+                onClose: paneBus.close,
+                onActivate: paneBus.focus,
+                onPaneContextMenu: (id, x, y) => setPaneMenu({ id, x, y }),
+                paneWidth,
+                paneWidthMax,
+                onResizePane: persistPaneWidth,
+                maximized,
+                onToggleMaximize: toggleMaximize,
+              })
+            : h('div', { className: 'dkw-pane' },
+                h('div', { className: 'dkw-empty' },
+                  h('div', null,
+                    h('strong', null, t('workbench.noPanes')),
+                    h('div', null, t('workbench.noPanesHint')),
+                  ),
+                ),
+              ))
+          : null,
+        chatShown
+          ? h('aside', { className: 'dkw-chat' },
+              h(DvwPanelResizer, {
+                className: 'dkw-chat-resizer',
+                label: t('workbench.resizeChat'),
+                size: chatWidth,
+                min: 260,
+                max: 760,
+                defaultSize: 380,
+                direction: -1,
+                hideBelow: 200,
+                onHide: () => { if (chatVisibleRef.current) toggleChat() },
+                onResize: persistChatWidth,
+              }),
+              h('div', { className: 'dkw-chat-body' }),
+            )
+          : null,
+        h('footer', { className: 'dkw-status' },
+          h('span', { className: 'dkw-status-path' },
+            t('workbench.status').replace('{n}', String(clusters.length)).replace('{c}', activeCluster || '—')),
+        ),
+        tabMenu
+          ? h('div', {
+              className: 'dkw-context-menu dkw-tab-menu',
+              role: 'menu',
+              style: {
+                left: Math.min(tabMenu.x, window.innerWidth - 240),
+                top: Math.min(tabMenu.y, window.innerHeight - 160),
+              },
+              onPointerDown: (event) => event.stopPropagation(),
+            },
+              h('button', { role: 'menuitem', onClick: () => { closeTab(tabMenu.id); setTabMenu(undefined) } }, t('workbench.tabClose')),
+              h('button', { role: 'menuitem', onClick: () => { setTabs((prev) => prev.filter((tab) => tab.id === tabMenu.id)); setTabMenu(undefined) } }, t('workbench.tabCloseOthers')),
+              h('button', { role: 'menuitem', onClick: () => { setTabs([]); setActiveId(null); setTabMenu(undefined) } }, t('workbench.tabCloseAll')),
+            )
+          : null,
+        paneMenu
+          ? h('div', {
+              className: 'dkw-context-menu dkw-tab-menu',
+              role: 'menu',
+              style: {
+                left: Math.min(paneMenu.x, window.innerWidth - 240),
+                top: Math.min(paneMenu.y, window.innerHeight - 160),
+              },
+              onPointerDown: (event) => event.stopPropagation(),
+            },
+              h('button', { role: 'menuitem', onClick: () => { paneBus.close(paneMenu.id); setPaneMenu(undefined) } }, t('workbench.tabClose')),
+              h('button', { role: 'menuitem', onClick: () => { panes.forEach((pane) => { if (pane.id !== paneMenu.id) paneBus.close(pane.id) }); setPaneMenu(undefined) } }, t('workbench.tabCloseOthers')),
+              h('button', { role: 'menuitem', onClick: () => { panes.forEach((pane) => paneBus.close(pane.id)); setPaneMenu(undefined) } }, t('workbench.tabCloseAll')),
+            )
+          : null,
+        notice ? h('div', { className: 'dk-error', style: { position: 'absolute', left: 60, top: 8, zIndex: 30 } }, notice) : null,
+        modal
+          ? h(ClusterModal, {
+              t,
+              initial: modal.mode === 'edit' ? { name: modal.name, yaml: modal.yaml } : null,
+              onClose: () => setModal(null),
+              onSaved: closeModal,
+            })
+          : null,
+      )
+    }
+
     function apply(ctx) {
       let t = (key) => (zh[key] !== undefined ? zh[key] : key)
       if (ctx.locale && typeof ctx.locale.register === 'function') {
@@ -4648,8 +6497,6 @@ window.__ModuleLoader__.load({
         window.__DSH_KUBE_OPEN_PANEL__ = () => { try { ctx.layout.selectPanel(PANEL_ID) } catch {} }
       } catch {}
 
-      const PanelPage = ({ onBack }) => h(ClustersPanel, { t: translate, onBack })
-
       ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
         name: 'sidebar.panellist',
         id: PANEL_ID,
@@ -4658,92 +6505,126 @@ window.__ModuleLoader__.load({
         label: () => translate('panel.title'),
       }, KubeIcon)), 'kube: sidebar entry')
 
-      const SessionPage = () => {
+      // The four rightbar panes open in the DSH right sidebar as before, unless
+      // the workbench overlay is up — then they open inside the workbench itself
+      // (the overlay covers the DSH right sidebar).
+      const openDetail = (cluster, kind, row) => {
+        try {
+          if (workbenchService.getSnapshot().visible) { paneBus.open('detail', { cluster, kind, row }); return }
+          if (ctx.sidebarRight && typeof ctx.sidebarRight.openResource === 'function') {
+            // One unique resource address per (cluster, kind, name) so the
+            // tab identity (kind, address) gives the desired behaviour:
+            // same resource -> focus the existing tab (revealIfOpened=true
+            // default), different resource -> open a new tab.
+            const name = String(row?.name || row || '')
+            const addr = `dsh-resource://kube-detail/${encodeURIComponent(cluster)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}`
+            ctx.sidebarRight.openResource(addr, { kind: 'kube-detail', params: { cluster, kind, row } })
+          } else if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
+            ctx.sidebarRight.openTab('kube-detail', { params: { cluster, kind, row } })
+          }
+        } catch {}
+      }
+
+      const openLogs = (cluster, kind, row, container) => {
+        try {
+          // One address per (cluster, kind, namespace, name): re-clicking the
+          // same resource focuses its existing logs tab, a different one
+          // opens a new tab. kubectl logs accepts deployment/<name> and
+          // statefulset/<name> selectors, so pods, deployments and
+          // statefulsets all stream logs through the same pane. An optional
+          // container narrows the stream to a single -c <container>.
+          const pod = String(row?.name || '')
+          const namespace = String(row?.namespace || '')
+          const kindBase = String(kind || 'pods').split('.')[0]
+          const params = { cluster, kind: kindBase, pod, namespace, container: container || '' }
+          if (workbenchService.getSnapshot().visible) { paneBus.open('logs', params); return }
+          if (ctx.sidebarRight && typeof ctx.sidebarRight.openResource === 'function') {
+            const addr = `dsh-resource://kube-logs/${encodeURIComponent(cluster)}/${encodeURIComponent(kindBase)}/${encodeURIComponent(namespace)}/${encodeURIComponent(pod)}${container ? `/${encodeURIComponent(container)}` : ''}`
+            ctx.sidebarRight.openResource(addr, { kind: 'kube-logs', params })
+          } else if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
+            ctx.sidebarRight.openTab('kube-logs', { params })
+          }
+        } catch {}
+      }
+
+      const openShell = (session) => {
+        try {
+          // One tab per live shell session: the address carries the session
+          // id (plus the pod/container for the tab title), so re-clicking
+          // the same container starts a new session instead of reusing a
+          // dead one.
+          const params = {
+            id: session.id,
+            cluster: session.cluster,
+            namespace: session.namespace,
+            pod: session.pod,
+            container: session.container,
+            shell: session.shell,
+            cols: session.cols,
+            rows: session.rows,
+          }
+          if (workbenchService.getSnapshot().visible) { paneBus.open('shell', params); return }
+          const addr = `dsh-resource://kube-shell/${encodeURIComponent(session.id)}/${encodeURIComponent(session.pod || '')}/${encodeURIComponent(session.container || '')}`
+          if (ctx.sidebarRight && typeof ctx.sidebarRight.openResource === 'function') {
+            ctx.sidebarRight.openResource(addr, { kind: 'kube-shell', params })
+          } else if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
+            ctx.sidebarRight.openTab('kube-shell', { params })
+          }
+        } catch {}
+      }
+
+      const openRules = (cluster, kind, row) => {
+        try {
+          if (workbenchService.getSnapshot().visible) { paneBus.open('rules', { cluster, kind, row }); return }
+          // One tab per (cluster, kind, name): re-clicking the same role
+          // focuses its existing rules tab, a different one opens a new tab.
+          const name = String(row?.name || row || '')
+          const addr = `dsh-resource://kube-rules/${encodeURIComponent(cluster)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}`
+          const params = { cluster, kind, row }
+          if (ctx.sidebarRight && typeof ctx.sidebarRight.openResource === 'function') {
+            ctx.sidebarRight.openResource(addr, { kind: 'kube-rules', params })
+          } else if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
+            ctx.sidebarRight.openTab('kube-rules', { params })
+          }
+        } catch {}
+      }
+
+      // Classic read-only resource page, shown while the workbench overlay is
+      // suppressed (e.g. inside another plugin's full-screen overlay).
+      const SessionPage = ({ t: pageT }) => {
         useStyles()
         return h(ResourceView, {
-          t: translate,
-          openDetail: (cluster, kind, row) => {
-            try {
-              if (ctx.sidebarRight && typeof ctx.sidebarRight.openResource === 'function') {
-                // One unique resource address per (cluster, kind, name) so the
-                // tab identity (kind, address) gives the desired behaviour:
-                // same resource -> focus the existing tab (revealIfOpened=true
-                // default), different resource -> open a new tab.
-                const name = String(row?.name || row || '')
-                const addr = `dsh-resource://kube-detail/${encodeURIComponent(cluster)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}`
-                ctx.sidebarRight.openResource(addr, { kind: 'kube-detail', params: { cluster, kind, row } })
-              } else if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
-                ctx.sidebarRight.openTab('kube-detail', { params: { cluster, kind, row } })
-              }
-            } catch {}
-          },
-          openLogs: (cluster, kind, row, container) => {
-            try {
-              // One address per (cluster, kind, namespace, name): re-clicking the
-              // same resource focuses its existing logs tab, a different one
-              // opens a new tab. kubectl logs accepts deployment/<name> and
-              // statefulset/<name> selectors, so pods, deployments and
-              // statefulsets all stream logs through the same pane. An optional
-              // container narrows the stream to a single -c <container>.
-              const pod = String(row?.name || '')
-              const namespace = String(row?.namespace || '')
-              const kindBase = String(kind || 'pods').split('.')[0]
-              const params = { cluster, kind: kindBase, pod, namespace, container: container || '' }
-              if (ctx.sidebarRight && typeof ctx.sidebarRight.openResource === 'function') {
-                const addr = `dsh-resource://kube-logs/${encodeURIComponent(cluster)}/${encodeURIComponent(kindBase)}/${encodeURIComponent(namespace)}/${encodeURIComponent(pod)}${container ? `/${encodeURIComponent(container)}` : ''}`
-                ctx.sidebarRight.openResource(addr, { kind: 'kube-logs', params })
-              } else if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
-                ctx.sidebarRight.openTab('kube-logs', { params })
-              }
-            } catch {}
-          },
-          openShell: (session) => {
-            try {
-              // One tab per live shell session: the address carries the session
-              // id (plus the pod/container for the tab title), so re-clicking
-              // the same container starts a new session instead of reusing a
-              // dead one.
-              const params = {
-                id: session.id,
-                cluster: session.cluster,
-                namespace: session.namespace,
-                pod: session.pod,
-                container: session.container,
-                shell: session.shell,
-                cols: session.cols,
-                rows: session.rows,
-              }
-              const addr = `dsh-resource://kube-shell/${encodeURIComponent(session.id)}/${encodeURIComponent(session.pod || '')}/${encodeURIComponent(session.container || '')}`
-              if (ctx.sidebarRight && typeof ctx.sidebarRight.openResource === 'function') {
-                ctx.sidebarRight.openResource(addr, { kind: 'kube-shell', params })
-              } else if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
-                ctx.sidebarRight.openTab('kube-shell', { params })
-              }
-            } catch {}
-          },
-          openRules: (cluster, kind, row) => {
-            try {
-              // One tab per (cluster, kind, name): re-clicking the same role
-              // focuses its existing rules tab, a different one opens a new tab.
-              const name = String(row?.name || row || '')
-              const addr = `dsh-resource://kube-rules/${encodeURIComponent(cluster)}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}`
-              const params = { cluster, kind, row }
-              if (ctx.sidebarRight && typeof ctx.sidebarRight.openResource === 'function') {
-                ctx.sidebarRight.openResource(addr, { kind: 'kube-rules', params })
-              } else if (ctx.sidebarRight && typeof ctx.sidebarRight.openTab === 'function') {
-                ctx.sidebarRight.openTab('kube-rules', { params })
-              }
-            } catch {}
-          },
+          t: pageT,
+          openDetail, openLogs, openShell, openRules,
         })
       }
 
-      ctx.effect(() => ctx.slots.inject('conversation.view', () => ctx.slots.register({
-        name: 'conversation.view',
-        id: 'kube',
-        order: 45,
-        label: () => translate('view.title'),
-      }, SessionPage)), 'kube: conversation view')
+      // The left-nav entry point: launches the workbench overlay, and returns
+      // to the DSH home page when the overlay is dismissed.
+      const WorkbenchEntry = ({ t: entryT }) => {
+        useStyles()
+        const visible = useSyncExternalStore(workbenchService.subscribe, workbenchService.getSnapshot).visible
+        const [embedded, setEmbedded] = useState(false)
+        useLayoutEffect(() => {
+          // Inside another plugin's full-screen overlay (e.g. dsh-vscode-workbench)
+          // a second overlay would fight it for the top layer: stay in place instead.
+          let insideOtherOverlay = false
+          try { insideOtherOverlay = Boolean(document.querySelector('.dvw-overlay')) } catch {}
+          setEmbedded(insideOtherOverlay)
+          if (!insideOtherOverlay) workbenchService.show()
+        }, [])
+        useLayoutEffect(() => {
+          return workbenchService.subscribe(() => {
+            if (workbenchService.getSnapshot().visible) return
+            try {
+              const snap = ctx.layout && typeof ctx.layout.getSnapshot === 'function' ? ctx.layout.getSnapshot() : null
+              if (!snap || snap.activePanelId === PANEL_ID) ctx.layout?.selectPanel?.(null)
+            } catch {}
+          })
+        }, [])
+        if (visible && !embedded) return null
+        return h(SessionPage, { t: entryT })
+      }
 
       // Rightbar tab type + body + chip title for the resource inspector.
       const DETAIL_ID = 'dsh-kube-detail'
@@ -4875,7 +6756,15 @@ window.__ModuleLoader__.load({
         name: 'main',
         key: PANEL_ID,
         locale: NS,
-      }, () => h(PanelPage, { onBack: () => { try { ctx.layout.selectPanel(null) } catch {} } }))), 'kube: main panel')
+      }, () => h(WorkbenchEntry, { t: translate }))), 'kube: main panel')
+
+      // Full-screen workbench overlay. The component returns null while hidden,
+      // so the shell slot costs nothing when the workbench is not in use.
+      ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+        name: 'shell.overlay',
+        id: 'dsh-kube-workbench-overlay',
+        locale: NS,
+      }, () => h(KubeWorkbench, { t: translate, layout: ctx.layout, sidebarRight: ctx.sidebarRight, openDetail, openLogs, openShell, openRules }))), 'kube: workbench overlay')
     }
 
     return {
