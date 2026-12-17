@@ -109,7 +109,7 @@ In the workbench the **cluster list** manages clusters and read/write mode, and 
 
 ## Dependencies
 
-- **DSH**: `engines.dsh` requires `0.2.0-rc.2 || >=0.2.1-rc.1 <0.3.0-0`; Node `>=22`.
+- **DSH**: `engines.dsh` requires only a minimum, `>=0.2.0-rc.2` (no upper bound, so 0.3.0 and later load it directly); Node `>=22`.
 - A local **`kubectl`** in `$PATH` (all reads/writes go through it).
 - **OIDC login** (for kubeconfigs whose `exec` command is `oidc-login`): install the [kubelogin](https://github.com/int128/kubelogin) kubectl plugin (`oidc-login`) and ensure it is on `$PATH`. See its [installation guide](https://github.com/int128/kubelogin#installation).
 - **`node-pty`** (ships with DSH) for the container terminal.

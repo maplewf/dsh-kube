@@ -111,7 +111,7 @@ ServiceAccounts 显示密钥数，Roles/ClusterRoles 显示规则数，Bindings 
 
 运行插件需要：
 
-- **DSH**：`engines.dsh` 要求 `0.2.0-rc.2 || >=0.2.1-rc.1 <0.3.0-0`；Node `>=22`。
+- **DSH**：`engines.dsh` 只要求最低版本 `>=0.2.0-rc.2`（无上限，0.3.0 及以后版本也可直接加载）；Node `>=22`。
 - **本机 `kubectl`** 可执行（在 `$PATH` 中）。所有读写都通过它完成。
 - **OIDC 登录**（kubeconfig 的 `exec` 命令为 `oidc-login` 时）：需要安装 kubectl 插件 [kubelogin](https://github.com/int128/kubelogin)（命令名 `oidc-login`）并确保其在 `$PATH`。安装方法见其[安装文档](https://github.com/int128/kubelogin#installation)。
 - **`node-pty`**：随 DSH 一起安装，容器终端依赖它（不需要单独装）。
